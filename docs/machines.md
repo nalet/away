@@ -397,6 +397,10 @@ machine that offers more is opened from its own page, where each way in is.
   left with nothing typed; where people type, the machine asks again. When
   Away itself is updated, the gateway tells every open session before it
   stops, and the card says that the desktop comes back by itself.
+- **A session that shows nothing new stays open.** The gateway pings the
+  browser every thirty seconds, so that what lies between them, such as a
+  proxy that closes a connection after an hour without traffic, never takes
+  a quiet session for a finished one.
 - **No machine is opened without a record.** That a desktop was asked for,
   that it is open, and how it ended or failed is each kept as a record, with
   who it was and which machine. A sign-in that Away made for a person is a
@@ -439,6 +443,12 @@ desktop opens like any other, with what the protocol makes different:
   it.
 - **Text that is copied passes both ways**, where the files let it, in the
   characters of the western alphabet, which is what the protocol carries.
+- **A Mac's display that goes to sleep stops the picture.** A Mac turns its
+  display off once nobody has used it for the time its settings say, and its
+  screen sharing then sends nothing new: the session shows the last picture
+  until the next key or movement of the pointer wakes the display. For long
+  sessions that are watched more than used, set the Mac's *Turn display off
+  when inactive* longer.
 - **The desktop has the size the machine gives it**, and is fitted to the
   window: larger or smaller than it is, in its own shape, with what the window
   has left over empty. VNC has no way to ask a machine such as a Mac for

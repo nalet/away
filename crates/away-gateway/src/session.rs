@@ -45,6 +45,10 @@ const TILE: usize = 64;
 /// How long a program may be without a window of its own before its session is at its
 /// end: a window that opens in the place of one that closed comes within this.
 const CLOSED_FOR: Duration = Duration::from_secs(3);
+/// How often the gateway pings the browser of a session, whatever the machine shows: a
+/// desktop that shows nothing new, such as a Mac whose display went to sleep, sends
+/// nothing, and what lies between the two closes a connection that is quiet for long.
+const PINGS_EVERY: Duration = Duration::from_secs(30);
 
 /// The server, as the gateway asks it.
 pub struct Server {
@@ -730,6 +734,8 @@ where
     // place and no program the person asked for is still on its way
     let mut had_windows = false;
     let mut closed_since: Option<tokio::time::Instant> = None;
+    // when the browser is pinged next
+    let mut ping_at = tokio::time::Instant::now() + PINGS_EVERY;
     // the programs asked for in the session, by their names, until the machine says whether they started
     let mut asked_for: VecDeque<String> = VecDeque::new();
     // the pieces of a picture the person copied, until its last one is there: nothing
@@ -827,6 +833,13 @@ where
             }
         }
         tokio::select! {
+            // the browser is pinged, so that the connection is never quiet for long
+            () = tokio::time::sleep_until(ping_at) => {
+                ping_at = tokio::time::Instant::now() + PINGS_EVERY;
+                if browser.send(Message::Ping(Vec::new().into())).await.is_err() {
+                    return Ended::BrowserGone;
+                }
+            }
             // a machine that reads a card over the connection is told how time passes
             _ = tokio::time::sleep(machine::TICKS_EVERY) => {
                 if let Err(failed) = desktop.tick().await {
