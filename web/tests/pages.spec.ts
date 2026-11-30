@@ -1726,6 +1726,32 @@ test.describe('a session', () => {
     expect(seen.complaints).toEqual([]);
   });
 
+  test('a desktop over VNC that was quiet and shows nothing at once as the person comes back says that it is waking up', async ({ page }) => {
+    await page.clock.install();
+    await page.goto(`${AWAY_THAT_KEEPS}/machines/mac-01/desktop`);
+    await page.getByLabel('Password').fill('a desktop');
+    await page.getByRole('button', { name: 'sign in' }).click();
+    const screen = page.getByRole('application', { name: 'the desktop of mac-01' });
+    await expect.poll(() => pixel(page, 10, 10)).toEqual([241, 242, 243]);
+    const box = (await screen.boundingBox())!;
+    // quiet for half a minute, and then the pointer moves: the stand-in shows nothing new
+    // for a move, as a Mac whose display went to sleep shows nothing until it is awake
+    await page.clock.fastForward(30_000);
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.move(box.x + 42, box.y + 41);
+    await page.clock.fastForward(1_000);
+    const waking = page.getByRole('status').filter({ hasText: 'mac-01 is waking up…' });
+    await expect(waking).toBeVisible();
+    await accessible(page);
+    // a click draws a mark on the stand-in's screen: something new, and the line is gone
+    await page.mouse.click(box.x + 50, box.y + 60);
+    await expect(waking).toBeHidden();
+    // what goes on while the picture changes says nothing
+    await page.mouse.move(box.x + 60, box.y + 70);
+    await page.clock.fastForward(1_000);
+    await expect(waking).toBeHidden();
+  });
+
   test("a Mac's desktop opens over VNC with the password of its desktop, takes keys by what they write, and scrolls as far as the wheel turns", async ({ page }) => {
     const seen = watch(page);
     // a Mac's desktop is opened by a click on its tile, as any desktop

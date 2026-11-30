@@ -174,6 +174,7 @@ export const texts = {
       return { title: `couldn't open ${machine}`, why: 'Away did not begin the session.', again: true };
     },
     screenOf: (machine: string) => `the desktop of ${machine}`,
+    waking: (machine: string) => `${machine} is waking up…`,
     windowsOf: (program: string) => `the windows of ${program}`,
     windows: 'windows',
     toFront: (title: string) => `bring to the front: ${title}`,

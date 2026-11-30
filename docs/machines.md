@@ -446,9 +446,10 @@ desktop opens like any other, with what the protocol makes different:
 - **A Mac's display that goes to sleep stops the picture.** A Mac turns its
   display off once nobody has used it for the time its settings say, and its
   screen sharing then sends nothing new: the session shows the last picture
-  until the next key or movement of the pointer wakes the display. For long
-  sessions that are watched more than used, set the Mac's *Turn display off
-  when inactive* longer.
+  until the next key or movement of the pointer wakes the display. Away
+  changes nothing on the machine for it: where a desktop that was quiet for a
+  while shows nothing at once as the person comes back, a line at the top says
+  that the machine is waking up, until it shows something again.
 - **The desktop has the size the machine gives it**, and is fitted to the
   window: larger or smaller than it is, in its own shape, with what the window
   has left over empty. VNC has no way to ask a machine such as a Mac for

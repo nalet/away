@@ -85,6 +85,11 @@ function useSession(machine: string, program: string | null, method?: string) {
   const [layout, setLayout] = useState<number | null>(null);
   // whether the machine is told of keys by what they write, and not by their places
   const [written, setWritten] = useState(false);
+  // when the machine last showed something new, and whether a desktop it was quiet on is
+  // waking up as the person comes back to it
+  const lastPicture = useRef(0);
+  const [waking, setWaking] = useState(false);
+  const wakingCheck = useRef<number | null>(null);
   const [started, setStarted] = useState<{ program: string; ok: boolean; details?: string } | null>(null);
   // the picture is drawn on a canvas of the session's own, which a page shows once it is open
   const [canvas] = useState(() => document.createElement('canvas'));
@@ -229,12 +234,15 @@ function useSession(machine: string, program: string | null, method?: string) {
             canvas.height = height;
             if (over) return;
             setWritten(keys === 'written');
+            lastPicture.current = performance.now();
             wasOpen = true;
             tries = 0;
             setLost(null);
             setState({ is: 'open' });
           });
         } else if ('drawn' in said) {
+          lastPicture.current = performance.now();
+          setWaking(false);
           const number = said.drawn;
           drawing = drawing.then(() => {
             if (opened.readyState === WebSocket.OPEN) opened.send(seen(number));
@@ -336,7 +344,25 @@ function useSession(machine: string, program: string | null, method?: string) {
   const say = useCallback((message: string | Uint8Array<ArrayBuffer>) => {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(message);
   }, []);
+  // the person did something on a desktop that showed nothing new for a while: where it
+  // still shows nothing a moment later, it is waking up, and the page says so until it does
+  const cameBack = useCallback(() => {
+    const now = performance.now();
+    if (now - lastPicture.current < QUIET_FOR || wakingCheck.current !== null) return;
+    wakingCheck.current = window.setTimeout(() => {
+      wakingCheck.current = null;
+      if (lastPicture.current < now) setWaking(true);
+    }, SHOWS_WITHIN);
+  }, []);
+  useEffect(
+    () => () => {
+      if (wakingCheck.current !== null) window.clearTimeout(wakingCheck.current);
+    },
+    [],
+  );
   return {
+    waking,
+    cameBack,
     state,
     windows,
     inFront,
@@ -390,6 +416,12 @@ interface SessionProps {
 }
 
 // A desktop bookmark follows the machine's current setting before opening a session.
+// A desktop over VNC that showed nothing new for this long, and shows nothing at once
+// when the person comes back to it, is said to be waking up: a Mac whose display went to
+// sleep sends nothing until a key or the pointer wakes it.
+const QUIET_FOR = 20_000;
+const SHOWS_WITHIN = 800;
+
 export function Session({ showMachine, ...session }: SessionProps & { showMachine: () => ReactNode }) {
   const [machines] = useMachines();
   const machine = typeof machines === 'string' ? null : (machines.find((one) => one.name === session.name) ?? null);
@@ -400,7 +432,7 @@ export function Session({ showMachine, ...session }: SessionProps & { showMachin
 
 // The page of a session with a machine's desktop, or with one of its programs.
 function BrowserSession({ name, program, method, go, contact, machine }: SessionProps & { machine: Machine | null }) {
-  const { state, windows, inFront, icons, tray, trayPictures, layout, written, started, passes, copied, have, giveUp, gave, give, canvas, say, lost, tryNow, leave, again } = useSession(
+  const { state, windows, inFront, icons, tray, trayPictures, layout, written, started, passes, copied, have, giveUp, gave, give, canvas, say, lost, tryNow, leave, again, waking, cameBack } = useSession(
     name,
     program,
     method,
@@ -438,6 +470,8 @@ function BrowserSession({ name, program, method, go, contact, machine }: Session
         give={give}
         canvas={canvas}
         say={say}
+        waking={waking}
+        cameBack={cameBack}
         lost={lost}
         tryNow={tryNow}
         leave={leave}
@@ -754,6 +788,8 @@ function Desktop({
   give,
   canvas,
   say,
+  waking,
+  cameBack,
   lost,
   tryNow,
   leave,
@@ -779,6 +815,8 @@ function Desktop({
   give: (files: File[]) => void;
   canvas: HTMLCanvasElement;
   say: (message: string | Uint8Array<ArrayBuffer>) => void;
+  waking: boolean;
+  cameBack: () => void;
   lost: Lost | null;
   tryNow: () => void;
   leave: () => void;
@@ -930,7 +968,10 @@ function Desktop({
     holds.replaceChildren(canvas, arrow);
     canvas.focus();
 
-    const tell = (events: Did[]) => say(did(events));
+    const tell = (events: Did[]) => {
+      if (written) cameBack();
+      say(did(events));
+    };
     // where the picture lies: fitted to what the window has for it, and from there
     // zoomed into by two fingers. The pointer that fingers move starts in its middle
     const picture = () => ({ width: canvas.width, height: canvas.height });
@@ -1216,7 +1257,7 @@ function Desktop({
       canvas.removeEventListener('keyup', onKeyUp);
       canvas.removeEventListener('blur', onBlur);
     };
-  }, [canvas, name, program, say, t, written]);
+  }, [canvas, name, program, say, t, written, cameBack]);
 
   const fill = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
@@ -1683,6 +1724,11 @@ function Desktop({
           >
             {t.clipboard.showFiles}
           </Button>
+        </div>
+      )}
+      {waking && (
+        <div className="swaking" role="status">
+          {t.waking(program ?? name)}
         </div>
       )}
       <div className="holds" ref={screen} />
