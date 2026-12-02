@@ -220,7 +220,8 @@ a.m:focus-visible { border-color: var(--cloud-blue); }
 /* the picture is fitted to what the window has for it, larger or smaller than it is, and
    keeps its shape: the page says where it lies. Fingers on it are a trackpad's, so the
    browser makes nothing of them itself */
-.sess .holds { position: relative; flex: 1 1 auto; min-width: 0; max-width: 100%; height: 100%; overflow: hidden; touch-action: none; }
+.sess .holds { position: relative; flex: 1 1 auto; min-width: 0; max-width: 100%; height: 100%; overflow: hidden; touch-action: none;
+               -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .sess .screen { position: absolute; left: 0; top: 0; display: block; outline: none; cursor: default; touch-action: none; }
 /* the keyboard of a phone is up: the keys it lacks lie in a row over it, each 48 px high,
    and the picture has the room above. The field the phone types into is seen by nobody */
@@ -234,8 +235,11 @@ a.m:focus-visible { border-color: var(--cloud-blue); }
 .sess .skeys button[aria-pressed="true"] { background: var(--surface-2); color: var(--cloud-blue); }
 .sess .skeys button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .sess .styped { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; resize: none; }
-/* the pointer that fingers move: Away's own arrow, with its tip where the pointer is */
+/* the pointer that fingers move: Away's own arrow, with its tip where the pointer is, or the
+   machine's shape, with its point there */
 .sess .spointer { position: absolute; left: 0; top: 0; z-index: 1; width: 20px; height: 20px; overflow: visible; pointer-events: none; }
+.sess .spointer .sarrow { position: absolute; left: 0; top: 0; width: 20px; height: 20px; overflow: visible; }
+.sess .spointer .sshape { position: absolute; max-width: none; image-rendering: pixelated; }
 /* a program's windows are on Away's ground, and nothing of a desktop is around them; the
    rail stands at the left and the windows sit beside it, as against a taskbar */
 .sess.prog { background: var(--bg); justify-content: flex-start; }

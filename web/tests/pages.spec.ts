@@ -1874,6 +1874,84 @@ test.describe('a session', () => {
     expect(seen.complaints).toEqual([]);
   });
 
+  test.describe('with fingers a phone tells of itself', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+    test("the pointer that fingers move takes the machine's shapes, and a tap and a pinch do what they do on a trackpad", async ({ page }) => {
+      const seen = watch(page);
+      await page.goto(`${AWAY_THAT_KEEPS}/machines/desk-01/desktop`);
+      await page.getByLabel('Name').fill('CORP\\alex.urban');
+      await page.getByLabel('Password').fill('a password that exists for these tests alone');
+      await page.getByRole('button', { name: 'sign in' }).click();
+      const screen = page.getByRole('application', { name: 'the desktop of desk-01' });
+      await expect(screen).toBeVisible();
+      await expect.poll(() => pixel(page, 10, 10)).not.toEqual([0, 0, 0]);
+      // fingers as the phone's screen tells of them, not as events a page makes up: the
+      // browser decides what is a pointer's, and what it would scroll or zoom itself
+      const browser = await page.context().newCDPSession(page);
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
+        browser.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+      // each step goes further than a tap may move, so that however slowly the steps come
+      // the finger is seen to move before it would rest
+      const slide = async (from: [number, number], to: [number, number]) => {
+        await touch('touchStart', [from]);
+        const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 15);
+        for (let step = 1; step <= steps; step++) {
+          await touch('touchMove', [[from[0] + ((to[0] - from[0]) * step) / steps, from[1] + ((to[1] - from[1]) * step) / steps]]);
+        }
+        await touch('touchEnd', []);
+      };
+      const pointer = page.locator('.spointer');
+      const at = async () => (await pointer.getAttribute('data-at'))!.split(',').map(Number) as [number, number];
+      const own = pointer.locator('.sarrow');
+      const machines = pointer.locator('.sshape');
+      const wide = await screen.evaluate((canvas) => (canvas as HTMLCanvasElement).width);
+      // the picture is drawn before the page lays it out: fingers count from then on
+      await expect(pointer).toHaveAttribute('data-at', `${wide / 2},60`);
+
+      // a finger carries the pointer, which is Away's arrow over what the machine draws as usual
+      await slide([100, 700], [160, 700]);
+      await expect(own).toBeVisible();
+      await expect(machines).toBeHidden();
+      const [x] = await at();
+      expect(x).toBeGreaterThan(wide / 2);
+      // over the edge of what the machine shows it takes the arrows the machine gives,
+      // with their point where the pointer is
+      for (let more = 0; more < 6 && (await at())[0] < wide - 1; more++) await slide([40, 700], [380, 700]);
+      expect((await at())[0]).toBe(wide - 1);
+      await expect(machines).toBeVisible();
+      await expect(own).toBeHidden();
+      expect(await machines.getAttribute('src')).toMatch(/^blob:/);
+      const tip = (await pointer.boundingBox())!;
+      const shape = (await machines.boundingBox())!;
+      // the stand-in's arrows are 16 pixels with their point at 7, 8: never smaller than that
+      expect(shape.width).toBeGreaterThanOrEqual(16);
+      expect(Math.abs(shape.x + (7 * shape.width) / 16 - tip.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(shape.y + (8 * shape.height) / 16 - tip.y)).toBeLessThanOrEqual(1);
+      // back from the edge it is the usual arrow again
+      await slide([300, 700], [200, 700]);
+      await expect(own).toBeVisible();
+      await expect(machines).toBeHidden();
+
+      // a tap clicks where the pointer is, wherever the finger is
+      const [cx, cy] = await at();
+      await touch('touchStart', [[200, 760]]);
+      await touch('touchEnd', []);
+      await expect.poll(() => pixel(page, Math.min(cx + 5, wide - 1), cy + 5)).toEqual([224, 64, 32]);
+      // a finger that came down right after the tap would hold the button, to drag
+      await page.waitForTimeout(300);
+
+      // two fingers that spread zoom into the picture, and the phone zooms nothing itself
+      const before = (await screen.boundingBox())!;
+      await touch('touchStart', [[150, 450], [200, 450]]);
+      for (const to of [230, 260, 290, 320, 350]) await touch('touchMove', [[150, 450], [to, 450]]);
+      await touch('touchEnd', []);
+      await expect.poll(async () => (await screen.boundingBox())!.width).toBeGreaterThan(before.width * 2);
+      expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+      expect(seen.complaints).toEqual([]);
+    });
+  });
+
   test('on a phone a desktop is fitted to the screen, fingers move the pointer as on a trackpad, and two of them scroll and zoom', async ({ page }) => {
     const seen = watch(page);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -1888,7 +1966,7 @@ test.describe('a session', () => {
 
     // the pointer that fingers move is Away's own arrow: it shows with the first finger,
     // in the middle of the machine's screen, and no tap has clicked anywhere yet
-    const arrow = page.locator('svg.spointer');
+    const arrow = page.locator('.spointer');
     await expect(arrow).toBeHidden();
     const pointer = async () => (await arrow.getAttribute('data-at'))!.split(',').map(Number) as [number, number];
     const first = finger(screen, 1);

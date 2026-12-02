@@ -52,9 +52,12 @@ the finger:
 | Two fingers moved together | scrolling, the way the fingers go: up, down and sideways |
 | A pinch | nothing: it zooms the picture in and out, and the picture moves with the pinch |
 
-- Away draws the pointer itself, as an arrow where the machine has it: a finger
-  would cover what it points at. The arrow shows with the first finger, and goes
-  when a mouse is used.
+- Away draws the pointer itself, where the machine has it: a finger would cover
+  what it points at. It has the shape the machine gives it, such as the arrows
+  over the edge of a window that resize it or the bar over text, never smaller
+  than the machine draws it, and Away's own arrow where the machine gives none
+  or hides its pointer. It shows with the first finger, and goes when a mouse is
+  used.
 - The picture opens with the whole of the machine's screen in view, and zooms
   from there up to four times that, or until a pixel of the machine's is two of
   the phone's where that is more. Zooming changes what one sees, and nothing at

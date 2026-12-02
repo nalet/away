@@ -115,6 +115,15 @@ function useSession(machine: string, program: string | null, method?: string) {
     // picture: as large as the picture is shown, with its point where the pointer is
     let pointer: { picture: ImageBitmap; x: number; y: number } | null = null;
     let shownAs: string | null = null;
+    // the same shape at the machine's own size, for the pointer that fingers move
+    let fingersAs: string | null = null;
+    const forFingers = (shape: FingersShape | null) => {
+      if (fingersAs && fingersAs !== shape?.url) URL.revokeObjectURL(fingersAs);
+      fingersAs = shape?.url ?? null;
+      if (shape) shapesForFingers.set(canvas, shape);
+      else shapesForFingers.delete(canvas);
+      canvas.dispatchEvent(new CustomEvent(POINTER_CHANGED));
+    };
     const showThePointer = () => {
       const shape = pointer;
       if (!shape) return;
@@ -140,6 +149,9 @@ function useSession(machine: string, program: string | null, method?: string) {
       pointer?.picture.close();
       pointer = null;
       canvas.style.cursor = is === 'none' ? 'none' : '';
+      // fingers keep Away's arrow even where the machine hides its pointer: without it a
+      // person wouldn't know where a tap clicks
+      forFingers(null);
     };
     window.addEventListener('resize', showThePointer);
     setState({ is: 'opening', step: null, asks: null });
@@ -219,6 +231,8 @@ function useSession(machine: string, program: string | null, method?: string) {
                 pointer?.picture.close();
                 pointer = { picture, x: shape.x, y: shape.y };
                 showThePointer();
+                const url = URL.createObjectURL(new Blob([shape.png], { type: 'image/png' }));
+                forFingers({ url, x: shape.x, y: shape.y, width: picture.width, height: picture.height });
               })
               .catch(() => undefined);
             return;
@@ -792,15 +806,29 @@ const KEPT_ON_A_MAC: { name: string; keys: string[] }[] = [
   { name: texts.session.keptOnAMac.cmdOptEsc, keys: ['MetaLeft', 'AltLeft', 'Escape'] },
 ];
 
-// The pointer that fingers move, drawn as an arrow with its tip at its corner. It is
-// hidden until a finger is used: a mouse has the browser's own pointer.
-function arrowOfThePointer(): SVGSVGElement {
+// The shape the machine gave its pointer, for the pointer that fingers move: a picture
+// of the machine's own size, and the point of it that is where the pointer is.
+type FingersShape = { url: string; x: number; y: number; width: number; height: number };
+
+// What the canvas is told when the machine gives its pointer another shape.
+const POINTER_CHANGED = 'away-pointer-changed';
+
+// The shape the machine gave the pointer of a session, by the session's canvas: none for
+// the usual arrow, or where the machine hides its pointer.
+const shapesForFingers = new WeakMap<HTMLCanvasElement, FingersShape>();
+
+// The pointer that fingers move: Away's own arrow with its tip at its corner, or the shape
+// the machine gave its pointer, with its point there. It is hidden until a finger is
+// used: a mouse has the browser's own pointer, in the machine's shapes.
+function arrowOfThePointer(): HTMLDivElement {
+  const pointer = document.createElement('div');
+  pointer.className = 'spointer';
+  pointer.setAttribute('aria-hidden', 'true');
+  pointer.style.display = 'none';
   const of = 'http://www.w3.org/2000/svg';
   const arrow = document.createElementNS(of, 'svg');
-  arrow.setAttribute('class', 'spointer');
+  arrow.setAttribute('class', 'sarrow');
   arrow.setAttribute('viewBox', '0 0 20 20');
-  arrow.setAttribute('aria-hidden', 'true');
-  arrow.style.display = 'none';
   const shape = document.createElementNS(of, 'path');
   shape.setAttribute('d', 'M1 1v14.5l4-3.6 2.9 6.6 2.4-1-2.9-6.5H13z');
   shape.setAttribute('fill', '#fff');
@@ -808,7 +836,12 @@ function arrowOfThePointer(): SVGSVGElement {
   shape.setAttribute('stroke-width', '1.2');
   shape.setAttribute('stroke-linejoin', 'round');
   arrow.append(shape);
-  return arrow;
+  const machines = document.createElement('img');
+  machines.className = 'sshape';
+  machines.alt = '';
+  machines.style.display = 'none';
+  pointer.append(arrow, machines);
+  return pointer;
 }
 
 // Whether the person's own device is a Mac, whose browser tells of some keys in its own way.
@@ -1042,12 +1075,28 @@ function Desktop({
       canvas.style.height = `${lies.height}px`;
       arrow.style.transform = `translate(${lies.left + pointer.x * lies.scale}px, ${lies.top + pointer.y * lies.scale}px)`;
       arrow.dataset.at = `${Math.round(pointer.x)},${Math.round(pointer.y)}`;
+      // the machine's shape, never smaller than the machine draws it, so that it can be seen
+      // on a phone's small screen, and larger as the picture is zoomed into
+      const shape = shapesForFingers.get(canvas);
+      const [own, machines] = [arrow.firstElementChild as SVGElement, arrow.lastElementChild as HTMLImageElement];
+      own.style.display = shape ? 'none' : '';
+      machines.style.display = shape ? '' : 'none';
+      if (shape) {
+        const larger = Math.max(1, lies.scale);
+        if (machines.getAttribute('src') !== shape.url) machines.src = shape.url;
+        machines.style.width = `${shape.width * larger}px`;
+        machines.style.height = `${shape.height * larger}px`;
+        machines.style.left = `${-shape.x * larger}px`;
+        machines.style.top = `${-shape.y * larger}px`;
+      }
     };
     lay();
     // the window changes, or the machine's screen gets another size: the picture is
     // fitted anew, and a screen of another size is looked at whole again
     const windowChanges = new ResizeObserver(lay);
     windowChanges.observe(holds);
+    // the machine gives its pointer another shape
+    canvas.addEventListener(POINTER_CHANGED, lay);
     const screenChanges = new MutationObserver(() => {
       view = whole(picture());
       pointer = { x: Math.min(pointer.x, canvas.width - 1), y: Math.min(pointer.y, canvas.height - 1) };
@@ -1291,6 +1340,7 @@ function Desktop({
       onBlur();
       pad.ends();
       windowChanges.disconnect();
+      canvas.removeEventListener(POINTER_CHANGED, lay);
       screenChanges.disconnect();
       holds.removeEventListener('dragover', onDragOver);
       holds.removeEventListener('drop', onDrop);
