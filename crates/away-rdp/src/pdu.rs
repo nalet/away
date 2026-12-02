@@ -22,6 +22,10 @@ fn number32(bytes: &[u8], at: usize) -> Option<u32> {
     bytes.get(at..at + 4).map(|four| u32::from_le_bytes([four[0], four[1], four[2], four[3]]))
 }
 
+/// What the client asks of how the machine draws: fonts smoothed (0x80), and no shadow
+/// under the pointer (0x20).
+const PERFORMANCE: u32 = 0x0000_00a0;
+
 /// Who the desktop is for, and how the client would like it: the message that follows
 /// the channels. With the sign-in before the desktop the machine already has the name and
 /// the password, so no password travels here. A machine that signs the account in itself
@@ -56,7 +60,10 @@ pub fn client_info(domain: &str, name: &str, password: Option<&Secret>, for_a_pr
     }
     info.extend([0; 172]); // the time zone: none, the machine keeps its own
     info.extend(0u32.to_le_bytes());
-    info.extend(0x0000_0080u32.to_le_bytes()); // smooth fonts, and everything else as at the machine
+    // smooth fonts, no shadow under the pointer, and everything else as at the machine: a
+    // machine that draws a shadow under its pointer gives no shape of it with alpha, such as
+    // the arrows over the edge of a window, and says only that it is the usual arrow
+    info.extend(PERFORMANCE.to_le_bytes());
     info.extend(0u16.to_le_bytes());
     info
 }
@@ -273,6 +280,8 @@ mod tests {
         assert_eq!(&info[12..22], &[8, 0, 20, 0, 0, 0, 0, 0, 0, 0]);
         assert_eq!(&info[22..32], &[b'C', 0, b'O', 0, b'R', 0, b'P', 0, 0, 0]);
         assert_eq!(info.len(), 22 + 10 + 22 + 6 + 2 + (2 + 16) + (2 + 10) + 172 + 4 + 4 + 2);
+        // fonts smoothed, and no shadow under the pointer, so that it has its shapes
+        assert_eq!(&info[info.len() - 6..info.len() - 2], &[0xa0, 0, 0, 0]);
     }
 
     #[test]

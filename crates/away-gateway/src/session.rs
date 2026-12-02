@@ -736,6 +736,8 @@ where
     let mut closed_since: Option<tokio::time::Instant> = None;
     // when the browser is pinged next
     let mut ping_at = tokio::time::Instant::now() + PINGS_EVERY;
+    // the pointer the browser was last told of: a machine says the same one again and again
+    let mut pointer_told: Option<Vec<u8>> = None;
     // the programs asked for in the session, by their names, until the machine says whether they started
     let mut asked_for: VecDeque<String> = VecDeque::new();
     // the pieces of a picture the person copied, until its last one is there: nothing
@@ -781,12 +783,18 @@ where
             Some(away_rdp::pointer::Pointer::Hidden) => Err("none"),
             None => Err(""),
         };
+        let pointer_said = match &pointer {
+            Ok((x, y, png)) => [&x.to_be_bytes()[..], &y.to_be_bytes(), png].concat(),
+            Err(is) => is.as_bytes().to_vec(),
+        };
         let told = match &pointer {
-            Ok((x, y, png)) => Some(ToBrowser::Pointer { x: *x, y: *y, png }),
             Err("") => None,
+            _ if pointer_told.as_ref() == Some(&pointer_said) => None,
+            Ok((x, y, png)) => Some(ToBrowser::Pointer { x: *x, y: *y, png }),
             Err(is) => Some(ToBrowser::PointerIs(is)),
         };
         if let Some(told) = told {
+            pointer_told = Some(pointer_said);
             if tell(browser, told).await.is_err() {
                 return Ended::BrowserGone;
             }
