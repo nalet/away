@@ -75,7 +75,7 @@
 {"name": "percent-encoding", "version": "2.3.2", "licence": "MIT OR Apache-2.0"},
 {"name": "phf", "version": "0.13.1", "licence": "MIT"},
 {"name": "phf_shared", "version": "0.13.1", "licence": "MIT"},
-{"name": "pin-project-lite", "version": "0.2.17", "licence": "Apache-2.0 OR MIT"},
+{"name": "pin-project-lite", "version": "0.2.19", "licence": "Apache-2.0 OR MIT"},
 {"name": "pkcs1", "version": "0.8.0", "licence": "Apache-2.0 OR MIT"},
 {"name": "pkcs8", "version": "0.11.0", "licence": "Apache-2.0 OR MIT"},
 {"name": "png", "version": "0.18.1", "licence": "MIT OR Apache-2.0"},
