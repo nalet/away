@@ -43,6 +43,7 @@ pub mod ntlm;
 pub mod pdu;
 pub mod picture;
 pub mod planar;
+pub mod pointer;
 pub mod rail;
 pub mod redirection;
 /// A value that can be used and can't be printed.

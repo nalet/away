@@ -774,6 +774,23 @@ where
                 return Ended::BrowserGone;
             }
         }
+        // the shape the machine gave its pointer, as the browser draws it
+        let pointer = match desktop.pointer() {
+            Some(away_rdp::pointer::Pointer::Shape(shape)) => pointer_png(&shape).map(|png| (shape.x, shape.y, png)).ok_or("usual"),
+            Some(away_rdp::pointer::Pointer::Usual) => Err("usual"),
+            Some(away_rdp::pointer::Pointer::Hidden) => Err("none"),
+            None => Err(""),
+        };
+        let told = match &pointer {
+            Ok((x, y, png)) => Some(ToBrowser::Pointer { x: *x, y: *y, png }),
+            Err("") => None,
+            Err(is) => Some(ToBrowser::PointerIs(is)),
+        };
+        if let Some(told) = told {
+            if tell(browser, told).await.is_err() {
+                return Ended::BrowserGone;
+            }
+        }
         // the icons of the tray, and their pictures after them
         if let Some(icons) = desktop.tray() {
             if tell(browser, ToBrowser::Tray(&icons)).await.is_err() {
@@ -1255,6 +1272,18 @@ async fn packed(picture: Pixels<'_>, areas: Vec<Area>) -> Vec<(Area, Vec<u8>)> {
             .collect::<Vec<_>>()
     });
     packing.await.unwrap_or_default()
+}
+
+/// A shape of the pointer as a PNG picture. Nothing where it can't be written as one.
+fn pointer_png(shape: &away_rdp::pointer::Shape) -> Option<Vec<u8>> {
+    let mut png = Vec::with_capacity(shape.pixels.len() / 2 + 128);
+    let mut encoder = png::Encoder::new(&mut png, u32::from(shape.width), u32::from(shape.height));
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().ok()?;
+    writer.write_image_data(&shape.pixels).ok()?;
+    writer.finish().ok()?;
+    Some(png)
 }
 
 /// Asks the browser for the next piece the machine wants of a file the person copied,

@@ -283,7 +283,16 @@ pub struct Desktop {
     floats_a_language_bar: bool,
     /// Whether it said that it is ready for programs.
     ready_for_programs: bool,
+    /// Whether the pointer is over the edge of its picture, where a desktop gives the
+    /// pointer the arrows that resize a window; and whether it sent that shape before.
+    over_the_edge: bool,
+    sent_the_arrows: bool,
 }
+
+/// How far from the right edge of its picture the stand-in gives the pointer its arrows.
+pub const EDGE: usize = 8;
+/// The shape the stand-in gives the pointer over its edge: its colour, its size and its point.
+pub const ARROWS: ([u8; 4], u16, (u16, u16)) = ([0xd0, 0x30, 0x60, 0xff], 16, (7, 8));
 
 /// The picture a stand-in draws on a desktop whose size the client asked for: every
 /// pixel says where it is.
@@ -322,6 +331,8 @@ impl Desktop {
             windows: Vec::new(),
             opened: 0,
             floats_a_language_bar: false,
+            over_the_edge: false,
+            sent_the_arrows: false,
             ready_for_programs: false,
         }
     }
@@ -960,6 +971,23 @@ impl Desktop {
             // the key F copies files
             if let (Input::Key { code: KEY_F, down: true, .. }, Some(on)) = (event, self.channel(clipboard::CHANNEL)) {
                 send.extend(on_a_channel(on, &clipboard::stand_in::holds_files(), true));
+            }
+            // over its right edge the pointer has the arrows that resize a window, and away
+            // from it the usual arrow: the shape is sent once, and named again after that
+            if let Input::Moved { x, .. } = event {
+                let over = usize::from(x) + EDGE >= self.picture.width;
+                if over != self.over_the_edge {
+                    self.over_the_edge = over;
+                    send.extend(match (over, self.sent_the_arrows) {
+                        (true, false) => {
+                            self.sent_the_arrows = true;
+                            let (colour, size, (x, y)) = ARROWS;
+                            short_frame(0x0b, &crate::pointer::stand_in::shape(1, x, y, size, size, colour))
+                        }
+                        (true, true) => short_frame(0x0a, &crate::pointer::stand_in::kept(1)),
+                        (false, _) => short_frame(0x06, &[]),
+                    });
+                }
             }
             let (left, top, colour) = match event {
                 Input::Button { button: Button::Left, down: true, x, y } => (usize::from(x), usize::from(y), CLICKED),

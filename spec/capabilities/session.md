@@ -61,7 +61,7 @@ How the machine's screen reaches one's own: its size, its sharpness, how smoothl
 | Give up detail while the picture moves or the line is slow, and restore it after | system | v1 | v1 | — | `adapt-to-line` |
 | Choose between a sharper and a faster picture by hand | person | later | later | — | `choose-sharper-or-faster` |
 | Show the desktop as it looks at the machine: its background, smooth fonts, its effects | system | v1 | — | — | `desktop-as-at-machine` |
-| Draw the pointer on one's own device, so that it moves without delay | system | v1 | v1 | — | `pointer-without-delay` |
+| Draw the pointer on one's own device, so that it moves without delay | system | built | v1 | — | `pointer-without-delay` |
 | Play a video on the machine smoothly | system | later | no | — | `play-video-smoothly` |
 | Show each change of the picture whole, never in pieces | system | later | later | — | `show-whole-pictures` |
 | Take a Windows machine's picture whole, as the machine composes it, at the pace the browser shows it | system | later | no | — | `machine-made-pictures` |

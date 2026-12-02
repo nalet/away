@@ -374,6 +374,12 @@ machine that offers more is opened from its own page, where each way in is.
   machine as the characters it is, whatever layout the machine has; with a held
   key, a letter or a digit goes as its key. The keyboard goes when the bar is
   opened.
+- **The pointer takes the shapes the machine gives it.** Over the edge of a
+  window it has the arrows that resize the window, over text the bar, over a
+  link the hand, and it is hidden where the machine hides it. A Windows machine
+  says which shape its pointer has; the person's own pointer takes it, as
+  large as the picture is shown, and moves without delay. A Mac's screen
+  sharing says nothing of its pointer and draws it into its picture.
 - **A key writes what it writes at home.** The session is given the layout of
   the person's keyboard: where the browser says what the keys write, by that;
   elsewhere by the language the browser is set to. A Windows machine takes the

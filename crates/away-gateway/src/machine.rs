@@ -491,6 +491,7 @@ impl Secured {
                 copied_files: None,
                 piece: None,
                 wanted: Vec::new(),
+                pointer: None,
             };
             while !desktop.is_open {
                 // a machine that reads a card waits for the reader's word as time passes
@@ -578,6 +579,8 @@ pub struct Desktop {
     piece: Option<Option<Vec<u8>>>,
     /// What the machine wants of the files the person copied, until it is taken.
     wanted: Vec<Wanted>,
+    /// The shape the machine gave its pointer, where it changed, until it is taken.
+    pointer: Option<away_rdp::pointer::Pointer>,
 }
 
 /// A piece the machine wants of a file the person copied, as it pastes it: the file by
@@ -727,6 +730,7 @@ impl Desktop {
                         self.windows.take(changes);
                         self.windows_changed = true;
                     }
+                    Happened::Pointer(pointer) => self.pointer = Some(pointer),
                     // a program asked for in a session that runs already is said not to
                     // have started, and the session goes on
                     Happened::NotStarted { result, raw } => {
@@ -775,6 +779,11 @@ impl Desktop {
     /// The icons of windows that changed since this was last asked, as PNG pictures.
     pub fn icons(&mut self) -> Vec<(u32, Vec<u8>)> {
         self.windows.icons()
+    }
+
+    /// The pointer the machine has now, where it changed since this was last asked.
+    pub fn pointer(&mut self) -> Option<away_rdp::pointer::Pointer> {
+        self.pointer.take()
     }
 
     /// The icons of the tray, where it changed since this was last asked.
@@ -1083,6 +1092,10 @@ impl Shown for Desktop {
 
     fn icons(&mut self) -> Vec<(u32, Vec<u8>)> {
         Desktop::icons(self)
+    }
+
+    fn pointer(&mut self) -> Option<away_rdp::pointer::Pointer> {
+        Desktop::pointer(self)
     }
 
     fn tray(&mut self) -> Option<Vec<away_wire::TrayIcon>> {

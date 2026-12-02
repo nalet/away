@@ -26,7 +26,10 @@
     {"says": "all of the file the person asked for came", "text": "{\"file\":\"whole\"}"},
     {"says": "the machine gave no more of the file the person asked for", "text": "{\"file\":\"failed\"}"},
     {"says": "the machine pastes the second of the files the person copied, and wants a hundred thousand bytes of it from five thousand million on", "text": "{\"wants\":{\"file\":1,\"from\":5000000000,\"length\":100000}}"},
-    {"says": "the text that was copied on the machine has formatting: its first word is bold", "text": "{\"formatted\":\"<b>two</b>\\nlines\"}"}
+    {"says": "the text that was copied on the machine has formatting: its first word is bold", "text": "{\"formatted\":\"<b>two</b>\\nlines\"}"},
+    {"says": "the machine gives its pointer a shape of its own: its point seven pixels from the left and eight from the top", "bytes": "060007000889504e47"},
+    {"says": "the machine gives its pointer the usual arrow", "text": "{\"pointer\":\"usual\"}"},
+    {"says": "the machine hides its pointer", "text": "{\"pointer\":\"none\"}"}
   ],
   "from_browser": [
     {"says": "the session begins: its ticket, a window of 1280 by 800 on a screen with twice the dots each way (200), and a keyboard with the Swiss German layout (2055)", "text": "{\"ticket\":\"7f3a\",\"width\":1280,\"height\":800,\"layout\":2055,\"scale\":200}"},

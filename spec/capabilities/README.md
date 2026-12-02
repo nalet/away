@@ -115,15 +115,15 @@ has the steps.
 <!-- generated: overview -->
 | Part | Areas | Capabilities | built | partly built | first release | later | not planned |
 |---|---|---|---|---|---|---|---|
-| [in a session](./session.md) | 7 | 67 | 4 | 19 | 19 | 20 | 5 |
+| [in a session](./session.md) | 7 | 67 | 4 | 20 | 18 | 20 | 5 |
 | [around the sessions](./app.md) | 5 | 49 | 16 | 4 | 8 | 17 | 4 |
 | [administration](./admin.md) | 4 | 56 | 12 | 5 | 11 | 25 | 3 |
 | [the platform](./platform.md) | 3 | 33 | 15 | 1 | 8 | 7 | 2 |
-| all | 19 | 205 | 47 | 29 | 46 | 69 | 14 |
+| all | 19 | 205 | 47 | 30 | 45 | 69 | 14 |
 
 | For | built | partly built | first release | later | not planned | does not apply |
 |---|---|---|---|---|---|---|
-| a session over RDP | 8 | 8 | 24 | 22 | 5 | 138 |
+| a session over RDP | 9 | 8 | 23 | 22 | 5 | 138 |
 | a session over VNC | 10 | 7 | 10 | 11 | 15 | 152 |
 | a session over SSH | 0 | 0 | 27 | 12 | 2 | 164 |
 | Away itself | 44 | 7 | 24 | 44 | 9 | 77 |

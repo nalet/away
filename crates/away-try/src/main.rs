@@ -612,6 +612,15 @@ fn rdp(asked: &Asked, account: Option<Account>, on_the_card: Option<OnTheCard>) 
                     | Happened::NoPieceOfAFile
                     | Happened::CopiedFormatting(_)
                     | Happened::WantsPieceOfTheirs { .. } => {}
+                    // the shape the machine gives its pointer
+                    Happened::Pointer(pointer) => match pointer {
+                        away_rdp::pointer::Pointer::Hidden => println!("   The pointer is hidden."),
+                        away_rdp::pointer::Pointer::Usual => println!("   The pointer is the usual arrow."),
+                        away_rdp::pointer::Pointer::Shape(shape) => println!(
+                            "   The pointer has a shape of its own, {} by {} pixels, its point at {}, {}.",
+                            shape.width, shape.height, shape.x, shape.y
+                        ),
+                    },
                     Happened::Windows(changes) => {
                         for change in changes {
                             match change {

@@ -58,7 +58,7 @@ test('someone who opens Away is signed in and sees the frame, and the pages load
 
   // the page comes with the rule that lets a browser load Away's own files, and nothing else
   expect(first?.headers()['content-security-policy']).toBe(
-    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; " +
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; " +
       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   );
   // the browser went to the sign-in service to sign in, and for nothing else; everything
@@ -970,6 +970,30 @@ function finger(on: Locator, id: number) {
 
 test.describe('a session', () => {
   test.skip(!DATABASE, 'no database to test against: AWAY_TEST_DATABASE is not set');
+
+  test("the pointer takes the shapes the machine gives it, such as the arrows over the edge of a window", async ({ page }) => {
+    const seen = watch(page);
+    await page.goto(`${AWAY_THAT_KEEPS}/machines/desk-01/desktop`);
+    await page.getByLabel('Name').fill('CORP\\alex.urban');
+    await page.getByLabel('Password').fill('a password that exists for these tests alone');
+    await page.getByRole('button', { name: 'sign in' }).click();
+    const screen = page.getByRole('application', { name: 'the desktop of desk-01' });
+    await expect.poll(() => pixel(page, 10, 10)).not.toEqual([0, 0, 0]);
+    const box = (await screen.boundingBox())!;
+    const cursor = () => screen.evaluate((canvas) => (canvas as HTMLCanvasElement).style.cursor);
+    // over the right edge of what the stand-in shows it gives the pointer the arrows
+    // that resize a window: the shape of its own, with its point
+    await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2);
+    await expect.poll(cursor).toMatch(/^url\("?blob:[^)]+"?\) \d+ \d+, default$/);
+    // away from it the usual arrow, and over it again the same shape, which the machine
+    // names by its place this time
+    await page.mouse.move(box.x + 40, box.y + box.height / 2);
+    await expect.poll(cursor).toBe('');
+    await page.mouse.move(box.x + box.width - 3, box.y + box.height / 2);
+    await expect.poll(cursor).toMatch(/^url\("?blob:/);
+    // a picture the page made itself is shown, and nothing was refused
+    expect(seen.complaints).toEqual([]);
+  });
 
   test("a desktop opens: the steps, the machine's question, its screen, keys and the pointer, and its end", async ({ page }) => {
     const seen = watch(page);
@@ -2144,6 +2168,7 @@ test("the session's messages are written and read as the examples say that the g
     ofTheirFile,
     readCopiedPicture,
     readIcon,
+    readPointer,
     readPieceOfAFile,
     readRectangle,
     readSaid,
@@ -2168,7 +2193,8 @@ test("the session's messages are written and read as the examples say that the g
         readIcon(bytes(example.bytes!).buffer) ??
         readTrayPicture(bytes(example.bytes!).buffer) ??
         readCopiedPicture(bytes(example.bytes!).buffer) ??
-        readPieceOfAFile(bytes(example.bytes!).buffer)),
+        readPieceOfAFile(bytes(example.bytes!).buffer) ??
+        readPointer(bytes(example.bytes!).buffer)),
   );
   expect(said.slice(0, 5)).toEqual([{ step: 'reaching' }, { step: 'first-picture' }, { asks: { again: false } }, { asks: { again: true } }, { desktop: { width: 1280, height: 800 } }]);
   expect(said[5]).toEqual({ left: 64, top: 128, width: 200, height: 120, png: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) });
@@ -2192,6 +2218,9 @@ test("the session's messages are written and read as the examples say that the g
     { file: 'failed' },
     { wants: { file: 1, from: 5_000_000_000, length: 100_000 } },
     { formatted: '<b>two</b>\nlines' },
+    { x: 7, y: 8, png: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
+    { pointer: 'usual' },
+    { pointer: 'none' },
   ]);
   expect([
     readSaid('no JSON'),
@@ -2202,7 +2231,9 @@ test("the session's messages are written and read as the examples say that the g
     readTrayPicture(new Uint8Array([2, 0, 1, 0, 1, 0, 0, 0, 1, 0x89]).buffer),
     readCopiedPicture(new Uint8Array([1, 0x89, 0x50]).buffer),
     readCopiedPicture(new Uint8Array([4]).buffer),
-  ]).toEqual([null, null, null, null, null, null, null, null]);
+    readPointer(new Uint8Array([6, 0, 7, 0, 8]).buffer),
+    readPointer(new Uint8Array([1, 0, 7, 0, 8, 0x89]).buffer),
+  ]).toEqual([null, null, null, null, null, null, null, null, null, null]);
 
   // what the pages say
   const written = [

@@ -531,6 +531,8 @@ struct Session {
     /// the files that were asked for.
     copied_pictures: Vec<Vec<u8>>,
     pieces: Vec<Vec<u8>>,
+    /// The shapes of the machine's pointer that arrived: each its point and its picture.
+    pointers: Vec<(u16, u16, Vec<u8>)>,
 }
 
 impl Session {
@@ -558,6 +560,7 @@ impl Session {
             tray: None,
             tray_pictures: Vec::new(),
             copied_pictures: Vec::new(),
+            pointers: Vec::new(),
             pieces: Vec::new(),
         }
     }
@@ -587,6 +590,12 @@ impl Session {
                         self.picture = Some(Picture::new(size("width"), size("height")));
                     }
                     return Some(says);
+                }
+                // a shape of the pointer is said as a message of its own: nothing else may come
+                Message::Binary(bytes) if bytes.first() == Some(&6) => {
+                    let number = |at: usize| u16::from_be_bytes([bytes[at], bytes[at + 1]]);
+                    self.pointers.push((number(1), number(3), bytes[5..].to_vec()));
+                    return Some(Json::object([("pointer", "shape".into())]));
                 }
                 Message::Binary(bytes) => self.draw(&bytes),
                 Message::Close(_) => return None,
@@ -747,6 +756,24 @@ async fn a_person_opens_a_desktop_types_the_password_sees_the_machines_picture_a
     let last = seen.last().expect("a client came as far as the desktop");
     assert_eq!(last.screens, [(640, 480, 100)]);
     assert_eq!(last.took_later, [3]);
+
+    // over the right edge of what the machine shows it gives the pointer the arrows that
+    // resize a window: the shape comes as a picture, with its point; away from it the
+    // usual arrow
+    let wide = session.picture.as_ref().expect("a picture").width as u16;
+    let moved_to = |x: u16| [&[1u8][..], &x.to_be_bytes(), &50u16.to_be_bytes()].concat();
+    session.did(&moved_to(wide - 1)).await;
+    assert_eq!(session.until("pointer").await.write(), r#"{"pointer":"shape"}"#);
+    let (x, y, png) = session.pointers.last().cloned().expect("the shape");
+    let (colour, size, point) = away_rdp::stand_in::desktop::ARROWS;
+    assert_eq!((x, y), point);
+    let mut reader = png::Decoder::new(std::io::Cursor::new(&png[..])).read_info().expect("a PNG picture");
+    let mut pixels = vec![0u8; reader.output_buffer_size().expect("a size")];
+    let info = reader.next_frame(&mut pixels).expect("its pixels");
+    assert_eq!((info.width, info.height, info.color_type), (u32::from(size), u32::from(size), png::ColorType::Rgba));
+    assert_eq!(&pixels[..4], &colour);
+    session.did(&moved_to(10)).await;
+    assert_eq!(session.until("pointer").await.write(), r#"{"pointer":"usual"}"#);
 
     // the clipboard: what the machine copies, on the key C, comes to the person; what
     // the person copied is pasted on the machine, which copies it back in capitals

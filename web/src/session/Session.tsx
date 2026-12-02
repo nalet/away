@@ -30,6 +30,7 @@ import {
   readCopiedPicture,
   readIcon,
   readPieceOfAFile,
+  readPointer,
   readRectangle,
   readSaid,
   readTrayPicture,
@@ -110,6 +111,37 @@ function useSession(machine: string, program: string | null, method?: string) {
     let wasOpen = false;
     let tries = 0;
     let waits: number | undefined;
+    // the shape the machine gave its pointer, shown as the person's own pointer over the
+    // picture: as large as the picture is shown, with its point where the pointer is
+    let pointer: { picture: ImageBitmap; x: number; y: number } | null = null;
+    let shownAs: string | null = null;
+    const showThePointer = () => {
+      const shape = pointer;
+      if (!shape) return;
+      const shown = canvas.getBoundingClientRect().width / (canvas.width || 1);
+      const scale = Number.isFinite(shown) && shown > 0 ? shown : 1;
+      const width = Math.max(1, Math.min(128, Math.round(shape.picture.width * scale)));
+      const height = Math.max(1, Math.min(128, Math.round(shape.picture.height * scale)));
+      const drawn = document.createElement('canvas');
+      drawn.width = width;
+      drawn.height = height;
+      drawn.getContext('2d')?.drawImage(shape.picture, 0, 0, width, height);
+      const x = Math.min(width - 1, Math.round(shape.x * scale));
+      const y = Math.min(height - 1, Math.round(shape.y * scale));
+      drawn.toBlob((png) => {
+        if (!png || over || pointer !== shape) return;
+        if (shownAs) URL.revokeObjectURL(shownAs);
+        shownAs = URL.createObjectURL(png);
+        canvas.style.cursor = `url(${shownAs}) ${x} ${y}, default`;
+      }, 'image/png');
+    };
+    // the usual arrow, or none
+    const pointerIs = (is: 'usual' | 'none') => {
+      pointer?.picture.close();
+      pointer = null;
+      canvas.style.cursor = is === 'none' ? 'none' : '';
+    };
+    window.addEventListener('resize', showThePointer);
     setState({ is: 'opening', step: null, asks: null });
     setWindows([]);
     setPasses(null);
@@ -173,6 +205,22 @@ function useSession(machine: string, program: string | null, method?: string) {
           const piece = readPieceOfAFile(event.data);
           if (piece) {
             taking.current?.piece(piece);
+            return;
+          }
+          // the shape the machine gave its pointer
+          const shape = readPointer(event.data);
+          if (shape) {
+            createImageBitmap(new Blob([shape.png], { type: 'image/png' }))
+              .then((picture) => {
+                if (over) {
+                  picture.close();
+                  return;
+                }
+                pointer?.picture.close();
+                pointer = { picture, x: shape.x, y: shape.y };
+                showThePointer();
+              })
+              .catch(() => undefined);
             return;
           }
           const inTheTray = readTrayPicture(event.data);
@@ -300,6 +348,7 @@ function useSession(machine: string, program: string | null, method?: string) {
         }
         else if ('started' in said) setStarted(said.started);
         else if ('tray' in said) setTray(said.tray);
+        else if ('pointer' in said) pointerIs(said.pointer);
       };
       opened.onclose = () => {
         if (over || told || connection !== opened) return;
@@ -338,6 +387,9 @@ function useSession(machine: string, program: string | null, method?: string) {
       socket.current = null;
       pictures.forEach((picture) => picture.close());
       ofTheTray.forEach((picture) => picture.close());
+      window.removeEventListener('resize', showThePointer);
+      pointerIs('usual');
+      if (shownAs) URL.revokeObjectURL(shownAs);
     };
   }, [machine, program, method, attempt, canvas]);
 

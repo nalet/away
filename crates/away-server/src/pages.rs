@@ -16,9 +16,10 @@ include!(concat!(env!("OUT_DIR"), "/pages.rs"));
 
 /// What a browser may load for a page: files from Away's own address, and nothing from
 /// anywhere else. No script or style written into a page runs, the page can't be shown
-/// inside another, and it sends its forms nowhere.
+/// inside another, and it sends its forms nowhere. A picture the page made itself, such
+/// as the shape of a machine's pointer, is shown as one of its own.
 pub const ONLY_FROM_AWAY: &str =
-    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; \
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; \
                                   base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /// Whether the program holds the pages: it does unless it was built without them.
@@ -57,12 +58,18 @@ mod tests {
     fn the_rule_allows_aways_own_address_and_nothing_else() {
         for part in ONLY_FROM_AWAY.split("; ") {
             let (what, from) = part.split_once(' ').unwrap();
-            assert!(matches!(from, "'none'" | "'self'"), "{what} may come from {from}");
+            // a picture may also be one the page made itself, which no other page can name
+            let may = match what {
+                "img-src" => matches!(from, "'self' blob:"),
+                _ => matches!(from, "'none'" | "'self'"),
+            };
+            assert!(may, "{what} may come from {from}");
         }
         assert!(ONLY_FROM_AWAY.starts_with("default-src 'none'; "));
-        for never in ["unsafe-inline", "unsafe-eval", "data:", "blob:", "http", "*"] {
+        for never in ["unsafe-inline", "unsafe-eval", "data:", "http", "*"] {
             assert!(!ONLY_FROM_AWAY.contains(never), "{never}");
         }
+        assert_eq!(ONLY_FROM_AWAY.matches("blob:").count(), 1);
     }
 
     #[test]

@@ -136,6 +136,18 @@ pub enum ToBrowser<'a> {
     },
     /// The icons of the tray, in the order they came: those the programs show.
     Tray(&'a [TrayIcon]),
+    /// The machine gave its pointer this shape, as a PNG picture, with the point of it
+    /// that is where the pointer is: from its left edge, and from its top.
+    Pointer {
+        /// The point's distance from the left edge.
+        x: u16,
+        /// Its distance from the top edge.
+        y: u16,
+        /// The picture.
+        png: &'a [u8],
+    },
+    /// The machine hid its pointer (`none`), or gave it the usual arrow (`usual`).
+    PointerIs(&'static str),
     /// The picture of an icon of the tray, as a PNG picture: the one it shows from now on.
     TrayPicture {
         /// The window the icon is of.
@@ -229,6 +241,8 @@ const TRAY_PICTURE: u8 = 3;
 const COPIED_PICTURE: u8 = 4;
 /// The kind of bytes that are a piece of a file the person asked for.
 const PIECE_OF_A_FILE: u8 = 5;
+/// A shape of the machine's pointer: where its point is, and the picture.
+const POINTER: u8 = 6;
 /// The kind of bytes of the browser's that are a piece of a picture the person copied.
 /// What a person did with the keys and the pointer begins with a lower number.
 const THE_PERSONS_PICTURE: u8 = 0x10;
@@ -345,6 +359,15 @@ impl ToBrowser<'_> {
                         .collect(),
                 ),
             )])),
+            ToBrowser::Pointer { x, y, png } => {
+                let mut bytes = Vec::with_capacity(5 + png.len());
+                bytes.push(POINTER);
+                bytes.extend(x.to_be_bytes());
+                bytes.extend(y.to_be_bytes());
+                bytes.extend_from_slice(png);
+                Carried::Bytes(bytes)
+            }
+            ToBrowser::PointerIs(is) => object(Json::object([("pointer", is.into())])),
             ToBrowser::TrayPicture { window, icon, png } => {
                 let mut bytes = Vec::with_capacity(9 + png.len());
                 bytes.push(TRAY_PICTURE);
@@ -829,6 +852,9 @@ mod tests {
             ToBrowser::File { whole: false }.write(),
             ToBrowser::Wants { file: 1, from: 5_000_000_000, length: 100_000 }.write(),
             ToBrowser::Formatted("<b>two</b>\nlines").write(),
+            ToBrowser::Pointer { x: 7, y: 8, png: &[0x89, 0x50, 0x4e, 0x47] }.write(),
+            ToBrowser::PointerIs("usual").write(),
+            ToBrowser::PointerIs("none").write(),
         ];
         assert_eq!(written.len(), to_browser.len());
         for (written, example) in written.iter().zip(to_browser) {

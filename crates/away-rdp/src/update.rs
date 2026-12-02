@@ -4,6 +4,7 @@
 //! arrive in pieces. This cuts them apart, puts the pieces together, and gives the
 //! rectangles; turning a rectangle's bytes into pixels is the picture's part.
 
+use crate::pointer::{self, Pointer};
 use crate::window::{self, Change};
 use crate::Error;
 
@@ -39,6 +40,10 @@ pub const LARGEST: usize = 8 * 1024 * 1024;
 pub struct Updates {
     pieces: Vec<u8>,
     windows: Vec<Change>,
+    /// The shapes of the pointer the machine sent, and the one it has now, where it
+    /// changed since this was last asked.
+    pointers: pointer::Kept,
+    pointer: Option<Pointer>,
 }
 
 impl Updates {
@@ -89,6 +94,12 @@ impl Updates {
                     let [low, high, orders @ ..] = &whole[..] else { return Err(WRONG) };
                     self.windows.extend(window::read(u16::from_le_bytes([*low, *high]), orders)?);
                 }
+                // the pointer: hidden, the usual arrow, or a shape, new or sent before
+                (0x5 | 0x6 | 0x9 | 0xa | 0xb, Some(whole)) => {
+                    if let Some(pointer) = self.pointers.read(kind, &whole)? {
+                        self.pointer = Some(pointer);
+                    }
+                }
                 _ => {}
             }
         }
@@ -98,6 +109,11 @@ impl Updates {
     /// What the machine said of the windows of programs since this was last asked.
     pub fn take_windows(&mut self) -> Vec<Change> {
         std::mem::take(&mut self.windows)
+    }
+
+    /// The pointer the machine has now, where it changed since this was last asked.
+    pub fn take_pointer(&mut self) -> Option<Pointer> {
+        self.pointer.take()
     }
 }
 

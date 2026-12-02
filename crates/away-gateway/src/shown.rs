@@ -141,6 +141,13 @@ pub(crate) trait Shown {
         Vec::new()
     }
 
+    /// The pointer the machine has now, where it changed since this was last asked and
+    /// the machine says such a thing: a machine that draws its pointer into its picture
+    /// says nothing.
+    fn pointer(&mut self) -> Option<away_rdp::pointer::Pointer> {
+        None
+    }
+
     /// The icons of the tray, where it changed since this was last asked.
     fn tray(&mut self) -> Option<Vec<TrayIcon>> {
         None

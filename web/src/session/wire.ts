@@ -23,7 +23,9 @@ export type Said =
   // the machine pastes a file the person copied, and wants a piece of it
   | { wants: { file: number; from: number; length: number } }
   | { started: { program: string; ok: boolean; details?: string } }
-  | { tray: TrayOf[] };
+  | { tray: TrayOf[] }
+  // the machine hid its pointer, or gave it the usual arrow
+  | { pointer: 'none' | 'usual' };
 
 // An icon of the tray: the window it is of, its number among that window's icons, and
 // what it says when the pointer rests on it.
@@ -79,6 +81,20 @@ export function readIcon(bytes: ArrayBuffer): IconOf | null {
   const view = new DataView(bytes);
   if (bytes.byteLength < 6 || view.getUint8(0) !== 2) return null;
   return { window: view.getUint32(1), png: new Uint8Array(bytes, 5) };
+}
+
+// A shape the machine gave its pointer: the point of it that is where the pointer is,
+// from its left edge and from its top, and the shape as a PNG picture.
+export interface PointerShape {
+  x: number;
+  y: number;
+  png: Uint8Array<ArrayBuffer>;
+}
+
+export function readPointer(bytes: ArrayBuffer): PointerShape | null {
+  const view = new DataView(bytes);
+  if (bytes.byteLength < 6 || view.getUint8(0) !== 6) return null;
+  return { x: view.getUint16(1), y: view.getUint16(3), png: new Uint8Array(bytes, 5) };
 }
 
 // The picture of an icon of the tray: the icon, and the picture as a PNG picture.

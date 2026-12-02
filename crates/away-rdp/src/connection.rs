@@ -60,6 +60,8 @@ pub enum Happened {
     Open,
     /// The machine drew these rectangles.
     Drawn(Vec<Rectangle>),
+    /// The machine gave its pointer another shape, or hid it.
+    Pointer(crate::pointer::Pointer),
     /// The machine is a farm's broker, and sends the client on to the machine that
     /// serves it. This connection is at its end.
     SentOn(Redirection),
@@ -228,6 +230,9 @@ impl Connection {
                         // where the windows are comes before what is drawn in them
                         if !windows.is_empty() {
                             happened.push(Happened::Windows(windows));
+                        }
+                        if let Some(pointer) = self.updates.take_pointer() {
+                            happened.push(Happened::Pointer(pointer));
                         }
                         if !drawn.is_empty() {
                             happened.push(Happened::Drawn(drawn));
@@ -1165,6 +1170,33 @@ mod tests {
         let (_, desktop, _) = run(None, Desktop::new(picture()).that_publishes(&["||ledger"]));
         assert_eq!(desktop.start(&books), Ok(Vec::new()));
         assert!(desktop.tray(WINDOW, TRAY_ICON, rail::TrayDoes::Choose, 4).is_empty());
+    }
+
+    #[test]
+    fn the_pointer_takes_the_shape_the_machine_gives_it_and_a_shape_sent_once_is_named_again() {
+        use crate::input::Input;
+        use crate::pointer::Pointer;
+        let (happened, mut connection, mut machine) = run(None, Desktop::new(picture()));
+        happened.expect("the connection opens");
+        let mut moved_to = |x: u16| {
+            let said = connection.input(&[Input::Moved { x, y: 50 }]);
+            let happened = talk(&mut connection, &mut machine, said).expect("the machine takes it");
+            happened
+                .into_iter()
+                .filter_map(|happened| if let Happened::Pointer(pointer) = happened { Some(pointer) } else { None })
+                .collect::<Vec<_>>()
+        };
+        // over the edge of a window the machine gives the pointer the arrows that resize it
+        let arrows = moved_to(199);
+        let [Pointer::Shape(shape)] = &arrows[..] else { panic!("the arrows: {arrows:?}") };
+        let (colour, size, point) = crate::stand_in::desktop::ARROWS;
+        assert_eq!((shape.width, shape.height, (shape.x, shape.y)), (size, size, point));
+        assert_eq!(&shape.pixels[..4], &colour);
+        // away from it the usual arrow, along it nothing new, and over it again the same
+        // shape, which the machine names by its place this time
+        assert_eq!(moved_to(10), [Pointer::Usual]);
+        assert!(moved_to(12).is_empty());
+        assert_eq!(moved_to(196), arrows);
     }
 
     #[test]
