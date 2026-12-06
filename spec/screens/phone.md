@@ -34,8 +34,13 @@ with the parts of [The picture](../capabilities/session.md#the-picture) and of
 - The bar is the bar of [chapter 6](./desktop.md), in the room a phone has. It
   opens with a tap on the handle and closes with a tap on the machine's screen.
 - A session has the whole screen of the phone's browser, as on a computer.
-- The phone's keyboard doesn't come by itself: Away can't see where the machine
-  expects text. The keyboard button brings it.
+- The phone's keyboard comes by itself with a tap where the machine's pointer is
+  the bar over text, as over a field to write in. A machine says nothing of
+  where it expects text: the pointer's shape is all Away sees of it. The bar is
+  over text that can only be selected too, such as a page's, and a tap there
+  brings the keyboard as well.
+- A Mac's screen sharing gives its pointer no shapes, so on a Mac the keyboard
+  doesn't come by itself. The keyboard button brings it, on every machine.
 
 Touch works the machine's pointer as a trackpad does. The whole screen is the
 pad, beside the picture too, and the pointer is where it was left, not under
@@ -99,6 +104,11 @@ the finger:
 - The row is there for a desktop too. A desktop keeps its size at the machine
   when the keyboard comes up, and its picture is fitted to the room above the
   row.
+- A phone may move what shows of the page as its keyboard comes up. The session
+  moves with it: the picture has the room between the top of what shows and
+  the row. Zoomed in, the part that shows follows the pointer in that room, up
+  to the top of the picture, and the place that was tapped to write stays in
+  sight as the keyboard comes up.
 - For a Mac's desktop the row has a Mac's keys: opt where alt is, and cmd after
   it.
 - With Ctrl, Alt or the command key held, a letter or a digit goes to the

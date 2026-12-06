@@ -283,16 +283,30 @@ pub struct Desktop {
     floats_a_language_bar: bool,
     /// Whether it said that it is ready for programs.
     ready_for_programs: bool,
-    /// Whether the pointer is over the edge of its picture, where a desktop gives the
-    /// pointer the arrows that resize a window; and whether it sent that shape before.
-    over_the_edge: bool,
+    /// What the pointer is over: the right edge of its picture, where a desktop gives the
+    /// pointer the arrows that resize a window, its left edge, where it gives the bar over
+    /// text, or neither; and which of the two shapes it sent before.
+    pointer_over: Over,
     sent_the_arrows: bool,
+    sent_the_bar: bool,
 }
 
-/// How far from the right edge of its picture the stand-in gives the pointer its arrows.
+/// What the stand-in's pointer is over, which gives it its shape.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Over {
+    Nothing,
+    TheRightEdge,
+    TheLeftEdge,
+}
+
+/// How far from the right edge of its picture the stand-in gives the pointer its arrows,
+/// and how far from its left edge the bar over text.
 pub const EDGE: usize = 8;
-/// The shape the stand-in gives the pointer over its edge: its colour, its size and its point.
+/// The shape the stand-in gives the pointer over its right edge: its colour, its size and its point.
 pub const ARROWS: ([u8; 4], u16, (u16, u16)) = ([0xd0, 0x30, 0x60, 0xff], 16, (7, 8));
+/// The colour of the bar it gives the pointer over its left edge, a stem with a crossbar at
+/// each end, 16 high, its point in the middle of the stem, as a desktop has over text.
+pub const BAR: [u8; 4] = [0x20, 0x20, 0x20, 0xff];
 
 /// The picture a stand-in draws on a desktop whose size the client asked for: every
 /// pixel says where it is.
@@ -331,8 +345,9 @@ impl Desktop {
             windows: Vec::new(),
             opened: 0,
             floats_a_language_bar: false,
-            over_the_edge: false,
+            pointer_over: Over::Nothing,
             sent_the_arrows: false,
+            sent_the_bar: false,
             ready_for_programs: false,
         }
     }
@@ -972,20 +987,30 @@ impl Desktop {
             if let (Input::Key { code: KEY_F, down: true, .. }, Some(on)) = (event, self.channel(clipboard::CHANNEL)) {
                 send.extend(on_a_channel(on, &clipboard::stand_in::holds_files(), true));
             }
-            // over its right edge the pointer has the arrows that resize a window, and away
-            // from it the usual arrow: the shape is sent once, and named again after that
+            // over its right edge the pointer has the arrows that resize a window, over its
+            // left edge the bar over text, and elsewhere the usual arrow: a shape is sent
+            // once, and named again by its place after that
             if let Input::Moved { x, .. } = event {
-                let over = usize::from(x) + EDGE >= self.picture.width;
-                if over != self.over_the_edge {
-                    self.over_the_edge = over;
-                    send.extend(match (over, self.sent_the_arrows) {
-                        (true, false) => {
-                            self.sent_the_arrows = true;
+                let over = match usize::from(x) {
+                    x if x + EDGE >= self.picture.width => Over::TheRightEdge,
+                    x if x < EDGE => Over::TheLeftEdge,
+                    _ => Over::Nothing,
+                };
+                if over != self.pointer_over {
+                    self.pointer_over = over;
+                    send.extend(match over {
+                        Over::TheRightEdge if std::mem::replace(&mut self.sent_the_arrows, true) => {
+                            short_frame(0x0a, &crate::pointer::stand_in::kept(1))
+                        }
+                        Over::TheRightEdge => {
                             let (colour, size, (x, y)) = ARROWS;
                             short_frame(0x0b, &crate::pointer::stand_in::shape(1, x, y, size, size, colour))
                         }
-                        (true, true) => short_frame(0x0a, &crate::pointer::stand_in::kept(1)),
-                        (false, _) => short_frame(0x06, &[]),
+                        Over::TheLeftEdge if std::mem::replace(&mut self.sent_the_bar, true) => {
+                            short_frame(0x0a, &crate::pointer::stand_in::kept(2))
+                        }
+                        Over::TheLeftEdge => short_frame(0x0b, &crate::pointer::stand_in::bar(2, BAR)),
+                        Over::Nothing => short_frame(0x06, &[]),
                     });
                 }
             }

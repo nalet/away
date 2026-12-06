@@ -16,6 +16,7 @@ import { ClipboardPanel, useClipboard } from './Clipboard';
 import type { Held, Passes, Takes } from './Clipboard';
 import { isHeld, layoutName, layoutOf, placeOf, symOf, symOfPlace } from './keys';
 import { PhoneKeys } from './PhoneKeys';
+import { isThePictureTheBarOverText } from './shapes';
 import { fingers } from './touch';
 import { following, placed, settled, showing, whole, zoomed } from './view';
 import {
@@ -232,7 +233,8 @@ function useSession(machine: string, program: string | null, method?: string) {
                 pointer = { picture, x: shape.x, y: shape.y };
                 showThePointer();
                 const url = URL.createObjectURL(new Blob([shape.png], { type: 'image/png' }));
-                forFingers({ url, x: shape.x, y: shape.y, width: picture.width, height: picture.height });
+                const text = isThePictureTheBarOverText(picture, shape.x, shape.y);
+                forFingers({ url, x: shape.x, y: shape.y, width: picture.width, height: picture.height, text });
               })
               .catch(() => undefined);
             return;
@@ -807,8 +809,9 @@ const KEPT_ON_A_MAC: { name: string; keys: string[] }[] = [
 ];
 
 // The shape the machine gave its pointer, for the pointer that fingers move: a picture
-// of the machine's own size, and the point of it that is where the pointer is.
-type FingersShape = { url: string; x: number; y: number; width: number; height: number };
+// of the machine's own size, the point of it that is where the pointer is, and whether it
+// is the bar the machine shows over text, where a tap would write.
+type FingersShape = { url: string; x: number; y: number; width: number; height: number; text: boolean };
 
 // What the canvas is told when the machine gives its pointer another shape.
 const POINTER_CHANGED = 'away-pointer-changed';
@@ -1092,8 +1095,13 @@ function Desktop({
     };
     lay();
     // the window changes, or the machine's screen gets another size: the picture is
-    // fitted anew, and a screen of another size is looked at whole again
-    const windowChanges = new ResizeObserver(lay);
+    // fitted anew, and a screen of another size is looked at whole again. What shows of a
+    // picture that is zoomed into still has the pointer in it: where the phone's keyboard
+    // comes up, the place that was tapped to write stays in sight
+    const windowChanges = new ResizeObserver(() => {
+      view = following(picture(), room(), view, pointer, upTo);
+      lay();
+    });
     windowChanges.observe(holds);
     // the machine gives its pointer another shape
     canvas.addEventListener(POINTER_CHANGED, lay);
@@ -1195,8 +1203,17 @@ function Desktop({
           setBar(false);
           setKeys(false);
           setClip(false);
+          // a tap where the machine's pointer is the bar over text brings the phone's
+          // keyboard, as a field of the phone's own does: the phone brings it only for a
+          // field that a tap gives the focus, so it is given now, while the finger is up
+          const field = typed.current;
+          if (button === 0 && field && !typingNow.current && shapesForFingers.get(canvas)?.text) {
+            typingNow.current = true;
+            setTyping(true);
+            field.focus();
+          }
           // while the phone's keyboard is up it keeps the keys: the picture takes none from it
-          if (!typingNow.current) canvas.focus();
+          else if (!typingNow.current) canvas.focus();
         }
         const place = pointed();
         moved = null;

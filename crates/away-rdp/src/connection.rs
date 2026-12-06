@@ -1197,6 +1197,15 @@ mod tests {
         assert_eq!(moved_to(10), [Pointer::Usual]);
         assert!(moved_to(12).is_empty());
         assert_eq!(moved_to(196), arrows);
+        // over text the bar, a shape of its own too: a stem with a crossbar at each end
+        let bar = moved_to(3);
+        let [Pointer::Shape(shape)] = &bar[..] else { panic!("the bar: {bar:?}") };
+        assert_eq!((shape.width, shape.height, (shape.x, shape.y)), (16, 16, (7, 8)));
+        let drawn = |x: usize, y: usize| shape.pixels[(y * 16 + x) * 4 + 3] != 0;
+        assert!(drawn(4, 0) && drawn(10, 0) && drawn(7, 8) && drawn(4, 15) && !drawn(4, 8) && !drawn(11, 0));
+        assert_eq!(&shape.pixels[(8 * 16 + 7) * 4..][..4], &crate::stand_in::desktop::BAR);
+        assert_eq!(moved_to(100), [Pointer::Usual]);
+        assert_eq!(moved_to(0), bar);
     }
 
     #[test]

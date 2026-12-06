@@ -106,15 +106,18 @@ export function PhoneKeys({
     }
   };
 
-  // the phone's keyboard covers the foot of the window: the row lies over it, and the
-  // picture has the room above
+  // the phone's keyboard covers the foot of the window, and a phone may move what shows
+  // of the page down, to the field it types into: the session takes what still shows, the
+  // row lies at its foot, over the keyboard, and the picture has the room above. Of a
+  // picture that is zoomed into, the part that shows then follows the pointer as far up
+  // as the picture goes
   useEffect(() => {
     const session = row.current?.closest<HTMLElement>('.sess');
     const window_ = window.visualViewport;
     if (!shown || !session) return undefined;
     const covered = () => {
-      const below = window_ ? Math.max(0, window.innerHeight - window_.height - window_.offsetTop) : 0;
-      session.style.setProperty('--kb', `${Math.round(below)}px`);
+      session.style.setProperty('--shows-top', `${Math.round(window_?.offsetTop ?? 0)}px`);
+      session.style.setProperty('--shows-high', `${Math.round(window_?.height ?? window.innerHeight)}px`);
     };
     covered();
     session.classList.add('typing');
@@ -124,7 +127,8 @@ export function PhoneKeys({
       window_?.removeEventListener('resize', covered);
       window_?.removeEventListener('scroll', covered);
       session.classList.remove('typing');
-      session.style.removeProperty('--kb');
+      session.style.removeProperty('--shows-top');
+      session.style.removeProperty('--shows-high');
     };
   }, [shown]);
 

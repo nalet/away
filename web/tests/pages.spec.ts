@@ -987,7 +987,7 @@ test.describe('a session', () => {
     await expect.poll(cursor).toMatch(/^url\("?blob:[^)]+"?\) \d+ \d+, default$/);
     // away from it the usual arrow, and over it again the same shape, which the machine
     // names by its place this time
-    await page.mouse.move(box.x + 40, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await expect.poll(cursor).toBe('');
     await page.mouse.move(box.x + box.width - 3, box.y + box.height / 2);
     await expect.poll(cursor).toMatch(/^url\("?blob:/);
@@ -1933,11 +1933,12 @@ test.describe('a session', () => {
       await expect(own).toBeVisible();
       await expect(machines).toBeHidden();
 
-      // a tap clicks where the pointer is, wherever the finger is
+      // a tap clicks where the pointer is, wherever the finger is; with the usual arrow
+      // it brings no keyboard
       const [cx, cy] = await at();
-      await touch('touchStart', [[200, 760]]);
-      await touch('touchEnd', []);
+      await Promise.all([touch('touchStart', [[200, 760]]), touch('touchEnd', [])]);
       await expect.poll(() => pixel(page, Math.min(cx + 5, wide - 1), cy + 5)).toEqual([224, 64, 32]);
+      await expect(page.locator('.skeys')).toHaveCount(0);
       // a finger that came down right after the tap would hold the button, to drag
       await page.waitForTimeout(300);
 
@@ -1948,6 +1949,72 @@ test.describe('a session', () => {
       await touch('touchEnd', []);
       await expect.poll(async () => (await screen.boundingBox())!.width).toBeGreaterThan(before.width * 2);
       expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+      expect(seen.complaints).toEqual([]);
+    });
+
+    test("a tap where the machine's pointer is the bar over text brings the phone's keyboard, and above it the picture still shows to its top", async ({ page }) => {
+      const seen = watch(page);
+      await page.goto(`${AWAY_THAT_KEEPS}/machines/desk-01/desktop`);
+      await page.getByLabel('Name').fill('CORP\\alex.urban');
+      await page.getByLabel('Password').fill('a password that exists for these tests alone');
+      await page.getByRole('button', { name: 'sign in' }).click();
+      const screen = page.getByRole('application', { name: 'the desktop of desk-01' });
+      await expect.poll(() => pixel(page, 10, 10)).not.toEqual([0, 0, 0]);
+      const browser = await page.context().newCDPSession(page);
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
+        browser.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+      const slide = async (from: [number, number], to: [number, number]) => {
+        await touch('touchStart', [from]);
+        const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 15);
+        for (let step = 1; step <= steps; step++) {
+          await touch('touchMove', [[from[0] + ((to[0] - from[0]) * step) / steps, from[1] + ((to[1] - from[1]) * step) / steps]]);
+        }
+        await touch('touchEnd', []);
+      };
+      const pointer = page.locator('.spointer');
+      const at = async () => (await pointer.getAttribute('data-at'))!.split(',').map(Number) as [number, number];
+      const wide = await screen.evaluate((canvas) => (canvas as HTMLCanvasElement).width);
+      await expect(pointer).toHaveAttribute('data-at', `${wide / 2},60`);
+
+      // zoomed into, the picture is higher than what will show of it above the keyboard
+      await touch('touchStart', [[150, 450], [200, 450]]);
+      for (const to of [230, 260, 290, 320, 350]) await touch('touchMove', [[150, 450], [to, 450]]);
+      await touch('touchEnd', []);
+      await expect.poll(async () => (await screen.boundingBox())!.height).toBeGreaterThan(444);
+      // over the stand-in's left edge its pointer is the bar a desktop has over text
+      for (let more = 0; more < 8 && (await at())[0] > 0; more++) await slide([340, 700], [40, 700]);
+      expect((await at())[0]).toBe(0);
+      await expect(pointer.locator('.sshape')).toBeVisible();
+
+      // the phone's keyboard, as a phone brings it: it covers the foot of the window, and
+      // the phone moved what shows of the page down by a little
+      await page.evaluate(() => {
+        const shows = window.visualViewport!;
+        Object.defineProperty(shows, 'height', { configurable: true, get: () => 444 });
+        Object.defineProperty(shows, 'offsetTop', { configurable: true, get: () => 120 });
+      });
+      // a tap there clicks, and the phone's keyboard comes up with the row of the keys it
+      // lacks. The finger comes up as soon as the browser takes it, however slowly the
+      // test's touches arrive
+      await Promise.all([touch('touchStart', [[200, 300]]), touch('touchEnd', [])]);
+      await expect(page.locator('.styped')).toBeFocused();
+      const row = page.getByRole('group', { name: 'the keys a phone lacks' });
+      await expect(row).toBeVisible();
+      await expect(page.locator('.sess')).toHaveClass(/\btyping\b/);
+      await page.waitForTimeout(300);
+      // the session has what shows of the page: the row at its foot, over the keyboard, and the picture above
+      const keys = (await row.boundingBox())!;
+      expect(Math.round(keys.y + keys.height)).toBe(564);
+      const room = (await page.locator('.sess .holds').boundingBox())!;
+      expect([Math.round(room.y), Math.round(room.height)]).toEqual([120, 395]);
+
+      // a finger carries the pointer up, and what shows of the picture follows it to the
+      // picture's top, which is in sight
+      for (let more = 0; more < 8 && (await at())[1] > 0; more++) await slide([200, 480], [200, 140]);
+      expect((await at())[1]).toBe(0);
+      await expect.poll(async () => Math.round((await screen.boundingBox())!.y)).toBe(120);
+      expect((await pointer.boundingBox())!.y).toBeGreaterThanOrEqual(120);
+      await expect(page.locator('.styped')).toBeFocused();
       expect(seen.complaints).toEqual([]);
     });
   });

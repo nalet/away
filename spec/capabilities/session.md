@@ -167,7 +167,7 @@ Working without a keyboard and a mouse: touch, the keys a phone lacks, a small s
 
 - *Work by touch: tap to click, hold for the other button, two fingers to scroll*: a desktop is worked as on a trackpad; tried with the touches a phone's browser has, in a browser on a computer; not yet on a phone.
 - *Zoom into the picture with two fingers and move around it*: the part that shows follows the pointer; tried with the touches a phone's browser has, in a browser on a computer; not yet on a phone.
-- *Use the keys a phone's keyboard lacks: Ctrl, Alt, Esc, Tab, the arrows, the function keys*: a desktop has them, with the phone's keyboard; tried in a browser on a computer, not yet on a phone.
+- *Use the keys a phone's keyboard lacks: Ctrl, Alt, Esc, Tab, the arrows, the function keys*: with the phone's keyboard, which a tap brings where the pointer is the bar over text (not on a Mac: no shapes); tried in a browser on a computer, not on a phone.
 - *Move the pointer as on a trackpad, for small targets*: how a desktop is worked by touch; tried with the touches a phone's browser has, in a browser on a computer; not yet on a phone.
 - *Send touches to the machine as touches*: for a Windows machine's own touch gestures.
 <!-- end: areas -->

@@ -171,8 +171,30 @@ pub mod stand_in {
     /// colour, its point where it is said. Its colours are written from the bottom row up.
     pub fn shape(place: u16, x: u16, y: u16, width: u16, height: u16, rgba: [u8; 4]) -> Vec<u8> {
         let (w, h) = (usize::from(width), usize::from(height));
-        let colours: Vec<u8> = [rgba[2], rgba[1], rgba[0], rgba[3]].repeat(w * h);
-        let mask = vec![0u8; w.div_ceil(16) * 2 * h];
+        of_pixels(place, x, y, width, height, [rgba[2], rgba[1], rgba[0], rgba[3]].repeat(w * h))
+    }
+
+    /// The bar a desktop shows over text, of 32 bits a pixel with alpha, kept at this place:
+    /// a stem with a crossbar at each end, seven pixels wide and sixteen high, in a picture
+    /// of 16 by 16, its point in the middle of the stem.
+    pub fn bar(place: u16, rgba: [u8; 4]) -> Vec<u8> {
+        const SIZE: usize = 16;
+        let mut colours = vec![0u8; SIZE * SIZE * 4];
+        for (row, column) in (0..SIZE).flat_map(|row| (0..SIZE).map(move |column| (row, column))) {
+            let drawn = if row == 0 || row == SIZE - 1 { (4..=10).contains(&column) } else { column == 7 };
+            if drawn {
+                // written from the bottom row up
+                let at = ((SIZE - 1 - row) * SIZE + column) * 4;
+                colours[at..at + 4].copy_from_slice(&[rgba[2], rgba[1], rgba[0], rgba[3]]);
+            }
+        }
+        of_pixels(place, 7, 8, SIZE as u16, SIZE as u16, colours)
+    }
+
+    /// A shape of 32 bits a pixel of these colours, which say how much each pixel covers:
+    /// its mask says nothing.
+    fn of_pixels(place: u16, x: u16, y: u16, width: u16, height: u16, colours: Vec<u8>) -> Vec<u8> {
+        let mask = vec![0u8; usize::from(width).div_ceil(16) * 2 * usize::from(height)];
         let mut update = 32u16.to_le_bytes().to_vec();
         for number in [place, x, y, width, height, mask.len() as u16, colours.len() as u16] {
             update.extend(number.to_le_bytes());
