@@ -205,7 +205,8 @@ function useSession(machine: string, program: string | null, method?: string) {
       socket.current = opened;
       // whether this connection said how it ends: one that closes without a word is lost
       let told = false;
-      opened.onopen = () => opened.send(begins(ticket, window.innerWidth - (docked(program) ? RAIL : 0), window.innerHeight, layout, Math.round(window.devicePixelRatio * 100)));
+      opened.onopen = () =>
+        opened.send(begins(ticket, window.innerWidth - (docked(program) ? RAIL : 0), window.innerHeight, layout, Math.round(window.devicePixelRatio * 100), roomy(program)));
       opened.onmessage = (event: MessageEvent<string | ArrayBuffer>) => {
         if (typeof event.data !== 'string') {
           // a picture that was copied on the machine, for the person's clipboard
@@ -747,6 +748,13 @@ function docked(program: string | null): boolean {
   return program !== null && !window.matchMedia(PHONE).matches;
 }
 
+// Whether a desktop is to have a computer's room: on a phone, where the size text has at
+// the machine would leave it no more room than the phone's page. Its picture is zoomed
+// into with two fingers. A program's windows keep the size the machine draws them in.
+function roomy(program: string | null): boolean {
+  return program === null && window.matchMedia(PHONE).matches;
+}
+
 // Whether the page is on a phone, following the device as it is turned.
 function usePhone(): boolean {
   const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
@@ -1006,7 +1014,10 @@ function Desktop({
     let rests: number | undefined;
     const changed = () => {
       window.clearTimeout(rests);
-      rests = window.setTimeout(() => say(sized(window.innerWidth - (docked(program) ? RAIL : 0), window.innerHeight, Math.round(window.devicePixelRatio * 100))), 300);
+      rests = window.setTimeout(
+        () => say(sized(window.innerWidth - (docked(program) ? RAIL : 0), window.innerHeight, Math.round(window.devicePixelRatio * 100), roomy(program))),
+        300,
+      );
     };
     window.addEventListener('resize', changed);
     return () => {

@@ -63,6 +63,11 @@ the finger:
   than the machine draws it, and Away's own arrow where the machine gives none
   or hides its pointer. It shows with the first finger, and goes when a mouse is
   used.
+- A Windows machine's desktop has a computer's room on a phone: the phone's own
+  pixels, and text the size the machine draws on a computer's screen with as
+  many. Text the size it has at the machine would leave the desktop no more
+  room than a phone's page. A program's windows keep the size the machine
+  draws them in.
 - The picture opens with the whole of the machine's screen in view, and zooms
   from there up to four times that, or until a pixel of the machine's is two of
   the phone's where that is more. Zooming changes what one sees, and nothing at

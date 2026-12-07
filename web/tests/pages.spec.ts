@@ -1879,6 +1879,8 @@ test.describe('a session', () => {
 
     test("the pointer that fingers move takes the machine's shapes, and a tap and a pinch do what they do on a trackpad", async ({ page }) => {
       const seen = watch(page);
+      const said: string[] = [];
+      page.on('websocket', (socket) => socket.on('framesent', ({ payload }) => void (typeof payload === 'string' && said.push(payload))));
       await page.goto(`${AWAY_THAT_KEEPS}/machines/desk-01/desktop`);
       await page.getByLabel('Name').fill('CORP\\alex.urban');
       await page.getByLabel('Password').fill('a password that exists for these tests alone');
@@ -1886,6 +1888,8 @@ test.describe('a session', () => {
       const screen = page.getByRole('application', { name: 'the desktop of desk-01' });
       await expect(screen).toBeVisible();
       await expect.poll(() => pixel(page, 10, 10)).not.toEqual([0, 0, 0]);
+      // the desktop is asked for as a phone's, which has a computer's room
+      expect(JSON.parse(said[0] ?? '{}')).toMatchObject({ width: 390, phone: true });
       // fingers as the phone's screen tells of them, not as events a page makes up: the
       // browser decides what is a pointer's, and what it would scroll or zoom itself
       const browser = await page.context().newCDPSession(page);
@@ -2421,6 +2425,8 @@ test("the session's messages are written and read as the examples say that the g
     givesNothing(),
     ...copied('bold', '<b>bold</b>'),
     ...copiedLong('{"copied":"long"}').map(hex),
+    begins('7f3a', 412, 763, 1033, 263, true),
+    sized(891, 356, 263, true),
   ];
   // text that is longer than a message goes as the message that says it, in pieces
   const long = copied('x'.repeat(100_000));

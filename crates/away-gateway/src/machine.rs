@@ -138,6 +138,22 @@ impl Screen {
         // a desktop's width is a multiple of four
         Screen { width: (width * scale / 100) as u16 & !3, height: (height * scale / 100) as u16, scale }
     }
+
+    /// The screen for a phone's window, measured as for any window. Text the size it has
+    /// at the machine would leave a desktop no more room than a phone's page has: the
+    /// desktop has the phone's dots, and the machine draws at its usual size, as on a
+    /// computer's screen with as many dots. Two fingers zoom into it. Where that would be
+    /// more dots than a desktop has, both sides have as much fewer; and it has no fewer
+    /// than 640 by 480.
+    pub fn for_a_phone(width: u16, height: u16, dots: u32) -> Screen {
+        let dots = dots.clamp(100, 500);
+        let (wide, high) = (f64::from(u32::from(width) * dots / 100), f64::from(u32::from(height) * dots / 100));
+        let side = f64::from(MOST_A_SIDE);
+        let fewer =
+            [1.0, side / wide, side / high, (f64::from(MOST_DOTS) / (wide * high)).sqrt()].into_iter().fold(f64::INFINITY, f64::min);
+        let (wide, high) = ((wide * fewer) as u16, (high * fewer) as u16);
+        Screen { width: wide.max(640) & !3, height: high.max(480), scale: 100 }
+    }
 }
 
 /// Who is signed in on a machine.
@@ -1244,6 +1260,26 @@ mod tests {
             let screen = Screen::for_a_window(width, height, dots);
             assert!((100..=500).contains(&screen.scale), "{screen:?}");
             assert!(u32::from(screen.width) * u32::from(screen.height) <= 4096 * 2160, "{screen:?}");
+            assert_eq!(screen.width % 4, 0, "{screen:?}");
+        }
+    }
+
+    #[test]
+    fn a_phone_has_a_desktop_of_its_own_dots_drawn_at_the_machines_usual_size() {
+        // a phone held upright and sideways, with 2.625 dots for a dot of the page: the
+        // machine draws at its usual size, where a computer's window has it draw larger
+        assert_eq!(Screen::for_a_phone(412, 763, 263), Screen { width: 1080, height: 2006, scale: 100 });
+        assert_eq!(Screen::for_a_phone(891, 356, 263), Screen { width: 2340, height: 936, scale: 100 });
+        assert_eq!(Screen::for_a_window(412, 763, 263), Screen { width: 1680, height: 2006, scale: 263 });
+        // a phone with more dots than a desktop has: both sides fewer, in its shape
+        assert_eq!(Screen::for_a_phone(1100, 2400, 300), Screen { width: 1948, height: 4254, scale: 100 });
+        // a browser that says nothing of the dots, and a window smaller than any desktop
+        assert_eq!(Screen::for_a_phone(390, 700, 0), Screen::of(640, 700));
+        assert_eq!(Screen::for_a_phone(200, 100, 100), Screen::of(640, 480));
+        for (width, height, dots) in [(360, 640, 200), (430, 932, 300), (932, 430, 300), (1024, 8000, 500), (0, 0, 100)] {
+            let screen = Screen::for_a_phone(width, height, dots);
+            assert!(u32::from(screen.width) * u32::from(screen.height) <= MOST_DOTS, "{screen:?}");
+            assert!(u32::from(screen.width.max(screen.height)) <= MOST_A_SIDE, "{screen:?}");
             assert_eq!(screen.width % 4, 0, "{screen:?}");
         }
     }

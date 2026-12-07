@@ -158,7 +158,8 @@ on by itself.
   ([chapter 11](./settings.md)).
 - A Windows machine's screen takes the window's size, and follows when the
   window changes, so text keeps the size it has at the machine. On a
-  high-density screen the picture is as sharp as the screen allows.
+  high-density screen the picture is as sharp as the screen allows. On a phone
+  the desktop has more room than that ([chapter 10](./phone.md)).
 - Any other desktop has the size its machine gives it. Fit the window scales it
   down or up to the window, and keeps its shape.
 - A screen at rest is shown exactly. While the picture moves, or on a slow line,

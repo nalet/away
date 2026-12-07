@@ -505,6 +505,8 @@ pub enum FromBrowser {
         /// How many dots the device shows for a hundred of the page's: 200 on a screen
         /// with twice the dots each way. Where the browser says.
         scale: Option<u32>,
+        /// Whether the window is a phone's.
+        phone: bool,
     },
     /// The name and the password the machine asked for.
     Credentials {
@@ -578,6 +580,8 @@ pub enum FromBrowser {
         height: u16,
         /// How many dots the device shows for a hundred of the page's, where the browser says.
         scale: Option<u32>,
+        /// Whether the window is a phone's.
+        phone: bool,
     },
     /// What the person does with a window of a program as a whole.
     Window {
@@ -614,7 +618,8 @@ impl FromBrowser {
                     };
                     let layout = said.get("layout").and_then(Json::count).and_then(|layout| u32::try_from(layout).ok());
                     let scale = said.get("scale").and_then(Json::count).and_then(|scale| u32::try_from(scale).ok());
-                    return Ok(FromBrowser::Begins { ticket: Secret::new(ticket), width, height, layout, scale });
+                    let phone = said.get("phone").and_then(Json::flag) == Some(true);
+                    return Ok(FromBrowser::Begins { ticket: Secret::new(ticket), width, height, layout, scale, phone });
                 }
                 if let (Some(name), Some(password)) = (said.text_of("name"), said.text_of("password")) {
                     return Ok(FromBrowser::Credentials { name: name.to_string(), password: Secret::new(password) });
@@ -676,7 +681,8 @@ impl FromBrowser {
                         return Err(NotThis("a window that has another size says how wide and how high it is"));
                     };
                     let scale = sized.get("scale").and_then(Json::count).and_then(|scale| u32::try_from(scale).ok());
-                    return Ok(FromBrowser::Sized { width, height, scale });
+                    let phone = sized.get("phone").and_then(Json::flag) == Some(true);
+                    return Ok(FromBrowser::Sized { width, height, scale, phone });
                 }
                 if let Some(id) = said.get("window").and_then(Json::count).and_then(|id| u32::try_from(id).ok()) {
                     let does = match said.text_of("does") {
@@ -880,7 +886,13 @@ mod tests {
                 FromBrowser::read(&carried).unwrap_or_else(|NotThis(why)| panic!("{}: {why}", example.write()))
             })
             .collect();
-        assert_eq!(read.len(), 20);
+        assert_eq!(read.len(), 22);
+        // a phone's window says it is one
+        assert!(matches!(
+            &read[20],
+            FromBrowser::Begins { width: 412, height: 763, layout: Some(1033), scale: Some(263), phone: true, .. }
+        ));
+        assert!(matches!(read[21], FromBrowser::Sized { width: 891, height: 356, scale: Some(263), phone: true }));
         // text that is longer than a message comes as the message that says it, in pieces
         assert!(matches!(&read[19], FromBrowser::CopiedText { first: true, last: true, piece } if piece[..] == *br#"{"copied":"long"}"#));
         assert!(matches!(
@@ -923,10 +935,10 @@ mod tests {
         assert!(matches!(read[10], FromBrowser::Tray { window: 65537, icon: 1, does: TrayDoes::Menu }));
         assert!(matches!(&read[9], FromBrowser::Start(program) if program == "Wages"));
         assert!(matches!(&read[8], FromBrowser::Copied(text) if text == "a text\nof two lines"));
-        assert!(matches!(read[7], FromBrowser::Sized { width: 1440, height: 900, scale: Some(200) }));
+        assert!(matches!(read[7], FromBrowser::Sized { width: 1440, height: 900, scale: Some(200), phone: false }));
         assert!(matches!(read[6], FromBrowser::Window { id: 65537, does: Does::Close }));
         assert!(
-            matches!(&read[0], FromBrowser::Begins { ticket, width: 1280, height: 800, layout: Some(0x0807), scale: Some(200) } if ticket.expose() == "7f3a")
+            matches!(&read[0], FromBrowser::Begins { ticket, width: 1280, height: 800, layout: Some(0x0807), scale: Some(200), phone: false } if ticket.expose() == "7f3a")
         );
         assert!(
             matches!(&read[1], FromBrowser::Credentials { name, password } if name == "CORP\\alex.urban" && password.expose() == "a \"password\"")

@@ -51,6 +51,8 @@
     {"says": "what the machine wanted of a file the person copied: its first and last piece, the five bytes of hello", "bytes": "110368656c6c6f"},
     {"says": "the person's device has nothing to give of what the machine wanted", "text": "{\"gives\":\"nothing\"}"},
     {"says": "the person copied a bold word on their own device, with its formatting", "text": "{\"copied\":\"bold\",\"formatted\":\"<b>bold</b>\"}"},
-    {"says": "the person copied a text that is longer than a message, which goes as the message that says it, in pieces: its first and last piece, of {\"copied\":\"long\"}", "bytes": "12037b22636f70696564223a226c6f6e67227d"}
+    {"says": "the person copied a text that is longer than a message, which goes as the message that says it, in pieces: its first and last piece, of {\"copied\":\"long\"}", "bytes": "12037b22636f70696564223a226c6f6e67227d"},
+    {"says": "the session begins on a phone: a window of 412 by 763 on a screen with 2.63 dots for each of the page's (263), and a keyboard with the US layout (1033)", "text": "{\"ticket\":\"7f3a\",\"width\":412,\"height\":763,\"layout\":1033,\"scale\":263,\"phone\":true}"},
+    {"says": "the phone is held sideways now: its window is 891 by 356", "text": "{\"sized\":{\"width\":891,\"height\":356,\"scale\":263,\"phone\":true}}"}
   ]
 }

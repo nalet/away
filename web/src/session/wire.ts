@@ -122,15 +122,16 @@ export function start(program: string): string {
 }
 
 // The window's size as the page measures it, and how many dots the device shows for a
-// hundred of the page's: the machine's desktop has the device's dots.
-export function begins(ticket: string, width: number, height: number, layout: number, scale: number): string {
-  return JSON.stringify({ ticket, width, height, layout, scale });
+// hundred of the page's: the machine's desktop has the device's dots. A phone's window
+// says it is one: its desktop has room, which two fingers zoom into.
+export function begins(ticket: string, width: number, height: number, layout: number, scale: number, phone = false): string {
+  return JSON.stringify({ ticket, width, height, layout, scale, ...(phone ? { phone } : {}) });
 }
 
 // The window has another size now, or is on another screen: as the page measures it,
 // and how many dots the device shows for a hundred of the page's.
-export function sized(width: number, height: number, scale: number): string {
-  return JSON.stringify({ sized: { width, height, scale } });
+export function sized(width: number, height: number, scale: number, phone = false): string {
+  return JSON.stringify({ sized: { width, height, scale, ...(phone ? { phone } : {}) } });
 }
 
 // The most that goes to the gateway at once: a message to it is short, and what is

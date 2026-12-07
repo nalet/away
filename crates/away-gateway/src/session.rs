@@ -229,6 +229,17 @@ enum Ended {
     Closed,
 }
 
+/// The screen a desktop is opened for, as the browser measures its window: a phone's
+/// window has a desktop with room, which two fingers zoom into.
+fn screen_for(width: u16, height: u16, scale: Option<u32>, phone: bool) -> Screen {
+    let dots = scale.unwrap_or(100);
+    if phone {
+        Screen::for_a_phone(width, height, dots)
+    } else {
+        Screen::for_a_window(width, height, dots)
+    }
+}
+
 /// Runs one session on a browser's connection, from its first message to its end.
 pub async fn run<Connection>(mut browser: WebSocketStream<Connection>, sign_in: Option<String>, around: Arc<Around>)
 where
@@ -238,8 +249,8 @@ where
     // which session this is: the ticket the server gave for it
     let begun = tokio::time::timeout(BEGINS_WITHIN, said(&mut browser)).await;
     let (ticket, screen, layout) = match begun {
-        Ok(Some(FromBrowser::Begins { ticket, width, height, layout, scale })) => {
-            (ticket, Screen::for_a_window(width, height, scale.unwrap_or(100)), layout.unwrap_or(away_rdp::gcc::LAYOUT_US))
+        Ok(Some(FromBrowser::Begins { ticket, width, height, layout, scale, phone })) => {
+            (ticket, screen_for(width, height, scale, phone), layout.unwrap_or(away_rdp::gcc::LAYOUT_US))
         }
         _ => return end(&mut browser, "no-session").await,
     };
@@ -1166,8 +1177,8 @@ where
                 }
                 // the window has another size, or is on another screen: a machine that
                 // follows it is told, and offers its desktop anew
-                Some(FromBrowser::Sized { width, height, scale }) => {
-                    let now = Screen::for_a_window(width, height, scale.unwrap_or(100));
+                Some(FromBrowser::Sized { width, height, scale, phone }) => {
+                    let now = screen_for(width, height, scale, phone);
                     if now != screen {
                         match desktop.resize(now).await {
                             Ok(true) => screen = now,
