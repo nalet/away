@@ -3,7 +3,8 @@
 //! In this version it signs people in through the organisation's sign-in service and
 //! holds their sign-ins, reads the machines and the rules from the operator's files and
 //! tells each person the machines a rule gives them, serves the pages, and says whether
-//! it is well. It reaches no machine.
+//! it is well. The only machines it reaches are those of farms: their web access, for
+//! what they publish, and the machines that serve them, for what is open there.
 
 pub mod farm;
 pub mod getting_in;
@@ -78,7 +79,10 @@ pub struct Server {
 impl Server {
     /// Binds the server's addresses, and takes what the installation tells it.
     pub async fn bind(settings: &Settings, mut told: Told, part: Part) -> std::io::Result<Server> {
-        let farms = match told.farms.take() {
+        let farms = told.farms.take();
+        // the machines that serve farms are asked as the account the feeds are read with
+        let hosts = farms.as_ref().map(|farms| Arc::new(crate::farm::hosts::Hosts::new(&farms.account, farms.password.clone())));
+        let farms = match farms {
             None => None,
             Some(farms) => match away_part::client::Client::new(farms.authorities.as_deref()) {
                 Ok(client) => Some((Arc::new(Reader::new(client, &farms.account, farms.password)), farms.every)),
@@ -90,7 +94,7 @@ impl Server {
             },
         };
         let internal = told.internal.take();
-        let getting_in = match GettingIn::new(told, part.clone()) {
+        let getting_in = match GettingIn::new(told, part.clone(), hosts) {
             Ok(getting_in) => Arc::new(getting_in),
             Err(why) => {
                 part.lines.error("could not start", &[("why", (&why).into())]);

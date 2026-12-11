@@ -272,6 +272,7 @@ async fn world_with(name: &str, kerberos: Option<&str>) -> Option<World> {
             },
             authorities: None,
             groups_entry: "groups".to_string(),
+            account_entry: "preferred_username".to_string(),
             administrators: vec!["away-admins".to_string()],
             record_readers: vec!["auditors".to_string()],
             looks_every: Duration::from_millis(100),
@@ -1059,7 +1060,13 @@ async fn only_what_a_rule_gives_is_opened_and_a_ticket_is_good_once_for_the_brow
         browser.open(&world, "build-01"),
         (501, "Away opens desktops and programs so far, and this machine offers neither.\n".to_string())
     );
-    assert_eq!(browser.ask("GET", &format!("{}/api/sessions?machine=desk-01", world.away), true).0, 405);
+    // asked for with GET, the address says what the person left running on the machines of
+    // a farm: nothing, where Away is told of no farm to ask
+    let (status, _, said) = browser.ask("GET", &format!("{}/api/sessions", world.away), true);
+    assert_eq!((status, said.as_str()), (200, r#"{"sessions":[]}"#));
+    assert_eq!(browser.ask("PUT", &format!("{}/api/sessions?machine=desk-01", world.away), true).0, 405);
+    // the programs left running are picked up on a machine that has programs, and on no other
+    assert_eq!(browser.open(&world, "desk-01&picks_up=1"), (404, "This machine has no programs to pick up.\n".to_string()));
 
     let sign_in = browser.signed_in_as(&world);
     // a connection that names no ticket, or one that is none, is no session
@@ -1229,6 +1236,36 @@ async fn the_desktop_of_a_farm_opens_on_the_machine_its_broker_names_where_the_f
     let seen = world.machine.seen();
     assert_eq!((seen.len(), seen[1].sent_on_to), (2, None));
     assert_eq!(world.machine.said_first().last(), Some(&Some(b"tsv://MS Terminal Services Plugin.1.Anywhere".to_vec())));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_programs_left_running_are_picked_up_without_starting_one() {
+    use away_rdp::rail::stand_in::Asked;
+    let Some(world) = world("picks-up").await else { return };
+    let mut browser = Browser::default();
+    browser.sign_in(&world);
+    let sign_in = browser.signed_in_as(&world);
+    // the same steps as for a program
+    let mut session = Session::begin(&world, &sign_in, &browser.ticket(&world, "apps-01&picks_up=1")).await;
+    assert_eq!(session.steps().await.0, ["reaching", "checking", "signing-in"]);
+    session.say(credentials(KNOWN, PASSWORD)).await;
+    // the machine is told that the connection is for programs, and asked to start none:
+    // one that holds the person's session gives back its windows as they were left
+    let told = async {
+        loop {
+            let last = world.machine.seen().last().map(|seen| (seen.for_a_program, seen.about_programs.clone()));
+            if let Some((for_a_program, about)) = last.filter(|(_, about)| about.contains(&Asked::Keyboard(0x0807))) {
+                break (for_a_program, about);
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let (for_a_program, _) = tokio::time::timeout(Duration::from_secs(10), told).await.expect("the machine is told of the keyboard");
+    assert!(for_a_program);
+    // whatever the client said with it has arrived a moment later
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let about = world.machine.seen().last().map(|seen| seen.about_programs.clone()).unwrap_or_default();
+    assert!(!about.iter().any(|asked| matches!(asked, Asked::Start(_))), "{about:?}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1603,6 +1640,7 @@ async fn without_a_database_no_machine_is_opened() {
             },
             authorities: None,
             groups_entry: "groups".to_string(),
+            account_entry: "preferred_username".to_string(),
             administrators: Vec::new(),
             record_readers: Vec::new(),
             looks_every: Duration::from_millis(100),

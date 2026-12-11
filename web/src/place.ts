@@ -36,13 +36,24 @@ export function programOf(machine: string, program: string): string {
   return `/machines/${encodeURIComponent(machine)}/programs/${encodeURIComponent(program)}`;
 }
 
-// What a page's address opens, where it opens something: a machine's desktop, or one of
-// its programs.
-export function sessionAt(path: string): { machine: string; program: string | null; method?: string } | null {
-  const [, machine, method, program] = /^\/machines\/([^/]+)\/(?:desktop(?:\/(themselves|restricted-admin-sso))?|programs\/([^/]+))$/.exec(path) ?? [];
+// Where the programs a person left running on a machine are picked up, in the session
+// they were left in.
+export function pickUpOf(machine: string): string {
+  return `/machines/${encodeURIComponent(machine)}/left-running`;
+}
+
+// What a page's address opens, where it opens something: a machine's desktop, one of its
+// programs, or the programs left running on it.
+export function sessionAt(path: string): { machine: string; program: string | null; method?: string; picksUp?: true } | null {
+  const [, machine, method, program, left] = /^\/machines\/([^/]+)\/(?:desktop(?:\/(themselves|restricted-admin-sso))?|programs\/([^/]+)|(left-running))$/.exec(path) ?? [];
   if (!machine) return null;
   try {
-    return { machine: decodeURIComponent(machine), program: program ? decodeURIComponent(program) : null, ...(method ? { method } : {}) };
+    return {
+      machine: decodeURIComponent(machine),
+      program: program ? decodeURIComponent(program) : null,
+      ...(method ? { method } : {}),
+      ...(left ? { picksUp: true as const } : {}),
+    };
   } catch {
     return null;
   }

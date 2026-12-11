@@ -44,6 +44,7 @@ flowchart TB
   c_server -- "writes" --> c_database
   c_server -- "reads" --> c_files
   c_server -- "fetches" --> c_farm_feed
+  c_server -- "asks" --> c_machines
   c_gateway -- "asks" --> c_issuer
   c_gateway -- "opens" --> c_machines
   c_gateway -- "calls" --> c_domain
@@ -153,11 +154,11 @@ decided, why, what follows from it, and what it rules out.
 |---|---|---|---|---|
 | In the browser | 2 | 1 | 1 |  |
 | Away's parts | 4 | 3 |  | 1 |
-| Away's own protocol code | 7 | 1 | 6 |  |
+| Away's own protocol code | 8 | 2 | 6 |  |
 | What Away rests on | 4 |  | 4 |  |
 | Outside Away | 7 |  | 7 |  |
 | Making and shipping it | 7 | 6 | 1 |  |
-| all | 31 | 11 | 19 | 1 |
+| all | 32 | 12 | 19 | 1 |
 
 | Connections | Rows | Means |
 |---|---|---|
@@ -167,21 +168,21 @@ decided, why, what follows from it, and what it rules out.
 | sends to | 1 | it sends the browser to the other's page |
 | signs in | 1 | it takes people's sign-ins from the other |
 | opens | 4 | it opens the other, speaking the other's own protocol |
-| asks | 2 | it asks the other to make something for one session |
+| asks | 3 | it asks the other to make something for one session |
 | reads | 4 | it reads what the other holds, and changes nothing |
 | writes | 1 | it changes what the other holds |
 | fetches | 4 | it gets a file from the other |
 | passes on | 2 | it hands what arrives on to the other |
 | puts out | 3 | it writes lines that the other collects |
 | measures | 3 | it reads the other's measures |
-| uses | 10 | it is built from the other's code |
+| uses | 13 | it is built from the other's code |
 | publishes | 2 | it puts what it built where the other holds or shows it |
 | tests | 1 | it runs its tests against the other |
-| all | 46 |  |
+| all | 50 |  |
 
 | Decision records | Proposed | Accepted | Superseded | Rejected |
 |---|---|---|---|---|
-| 17 | 1 | 16 |  |  |
+| 18 | 2 | 16 |  |  |
 
 The first release holds 122 capabilities, and a component of Away's own carries each: 29 are carried by one component, the others by up to 6.
 <!-- end: state -->

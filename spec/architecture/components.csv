@@ -6,6 +6,7 @@ gateway,"the gateway: the sessions, each with one connection to the browser and 
 issuer,the issuer: makes the sign-ins on machines,parts,service,built,crates/away-issuer/,"run by the chart, as issuer",nothing itself; its authority's keys and the kept accounts are the cluster's,It checks a person's sign-in itself before it signs anything; the status page calls it signing in on machines
 rdp,the RDP code,code,library,v1,crates/away-rdp/,in the gateway,,"For a Windows desktop and its programs, and for desktops of other systems that speak RDP"
 windows-sign-in,"the Windows sign-in: Kerberos, the sign-in before the desktop, the smart card in memory",code,library,v1,crates/away-winauth/,in the gateway,,
+smb,"the SMB code: asks a Windows machine, over SMB and RPC, which sessions are open on it and what runs in them",code,library,built,crates/away-smb/,in the server,,"For the machines of a farm alone, as the account that reads the farms' feeds; it starts and changes nothing"
 vnc,the VNC code,code,library,v1,crates/away-vnc/,in the gateway,,
 ssh,the SSH code,code,library,v1,crates/away-ssh/,in the gateway,,
 shell-screen,the shell's screen: turns what a shell writes into what it shows,code,library,v1,crates/away-term/,"in the browser, as WebAssembly",,"What is elsewhere called a terminal emulator; later it runs in the gateway too, to hold a shell while the browser is closed"

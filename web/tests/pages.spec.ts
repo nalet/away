@@ -276,7 +276,7 @@ test('a native desktop uses its existing tile and a bookmark opens the same inst
 
   await page.goto('/machines/hr-app-01/desktop');
   await expect(desktop.getByRole('textbox', { name: 'Remote Desktop command' })).toHaveValue(command);
-  expect(asked.filter((request) => request.url().includes('/api/sessions'))).toEqual([]);
+  expect(asked.filter((request) => request.method() === 'POST' && request.url().includes('/api/sessions'))).toEqual([]);
   expect(sockets).toEqual([]);
 });
 
@@ -1585,6 +1585,56 @@ test.describe('a session', () => {
     await expect(page.locator('.dtl p')).toContainText("which the files don't name for the collection");
     await accessible(page);
     expect(seen.complaints).toEqual([]);
+  });
+
+  test('what a person left running on the machines of a farm is on home and on the sessions page, and a click picks it up', async ({ page }) => {
+    const { asked } = watch(page);
+    // the server says what the machines of a farm hold for the person: here, as a farm would
+    const left = {
+      sessions: [
+        {
+          farm: 'Work Resources',
+          machine: 'apps-01',
+          picks_up: true,
+          in_use: false,
+          since: Math.floor(Date.now() / 1000) - 600,
+          programs: [
+            { name: 'Books', icon: null },
+            { name: 'Ledger', icon: null },
+          ],
+        },
+        { farm: 'Work Resources', machine: 'Desktops', picks_up: false, in_use: true, since: null, programs: [] },
+      ],
+    };
+    await page.route('**/api/sessions', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: left }) : route.fallback()));
+
+    // on home they come first, each named for what it is: the programs, or a desktop
+    await page.goto('/');
+    const section = page.getByRole('region', { name: 'left running 2' });
+    const apps = section.getByRole('link', { name: /^Apps/ });
+    await expect(apps).toHaveAttribute('href', '/machines/apps-01/left-running');
+    await expect(apps).toContainText(/Work Resources · left at \d\d:\d\d/);
+    await expect(apps).toContainText('Books, Ledger');
+    const desktop = section.getByRole('link', { name: /^Desktop/ });
+    await expect(desktop).toHaveAttribute('href', '/machines/Desktops/desktop');
+    await expect(desktop).toContainText('Work Resources · open on another device');
+    await accessible(page);
+    // what is looked for is what matches it, and nothing else
+    await page.getByRole('searchbox').fill('Ledger');
+    await expect(section).toHaveCount(0);
+
+    // and so they are on the page of the sessions, where a click picks the programs up
+    // where they were left: no program is asked for
+    await page.goto(`${AWAY_THAT_KEEPS}/sessions`);
+    await page.getByRole('region', { name: 'left running 2' }).getByRole('link', { name: /^Apps/ }).click();
+    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01/left-running`);
+    await expect(page).toHaveTitle('Apps · away');
+    await expect(page.getByRole('heading', { level: 1, name: 'Apps' })).toBeVisible();
+    await expect(page.getByText('left running on apps-01')).toBeVisible();
+    await expect(page.getByText("apps-01 asks for a name and a password. Away passes them on and doesn't keep them.")).toBeVisible();
+    await accessible(page);
+    const opened = asked.filter((request) => request.method() === 'POST' && request.url().includes('/api/sessions'));
+    expect(opened.map((request) => new URL(request.url()).search)).toEqual(['?machine=apps-01&picks_up=1']);
   });
 
   test("a program opens in a window of its own on Away's ground, beside a rail that is its taskbar", async ({ page }) => {

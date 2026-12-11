@@ -12,6 +12,7 @@ publish.workspace = true
 away-part.workspace = true
 away-secret.workspace = true
 away-rdp.workspace = true
+away-smb.workspace = true
 hyper.workspace = true
 tokio.workspace = true
 getrandom.workspace = true

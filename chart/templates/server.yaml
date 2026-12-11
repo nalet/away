@@ -33,6 +33,9 @@
 {{- /* the account for the farms' feeds is named with its secret or not at all */ -}}
 {{- $told = append $told (dict "name" "AWAY_FARMS_ACCOUNT" "value" (required "farms.account is not set" .account)) -}}
 {{- $told = append $told (dict "name" "AWAY_FARMS_PASSWORD_FILE" "value" "/run/away/farms/password") -}}
+{{- /* the entry of a sign-in that names the person's account, as the issuer reads it: by it
+the sessions open on a farm's machines are known as the person's */ -}}
+{{- $told = append $told (dict "name" "AWAY_ACCOUNT_ENTRY" "value" $.Values.domain.accountEntry) -}}
 {{- $secret := dict "secretName" (required "farms.secretName is not set" .secretName) "items" (list (dict "key" "password" "path" "password")) -}}
 {{- $mounts = append $mounts (dict "at" "/run/away/farms" "volume" (dict "name" "farms" "secret" $secret)) -}}
 {{- if .authoritiesConfigMap }}

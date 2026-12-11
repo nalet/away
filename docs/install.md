@@ -209,17 +209,25 @@ helm upgrade away oci://ghcr.io/nalet/charts/away --version <version> \
 
 - **An account for this alone.** It is in the groups the farms publish to, so
   that a farm shows it what there is, and it needs nothing else. Where the
-  directory can, refuse it signing in on the machines themselves: Away never
-  does that with it.
+  directory can, refuse it signing in at the machines' screens and over Remote
+  Desktop: Away never does that with it. It asks the machines over the network
+  alone, as the next point says.
 - **Its password is a secret of the cluster**, under the key `password`. The
   server reads it as it starts, so a changed password takes a restart of the
   server.
 - **A web access with a certificate of the organisation's own authority**
   needs that authority named: a ConfigMap with its certificate as PEM, under
   the key `authorities.pem`, in `farms.authoritiesConfigMap`.
+- **What people left running.** The machines a farm's file names in
+  `served-by` are asked, as this account, which sessions are open on them, and
+  each person sees their own on home and picks them up there. Away asks over
+  SMB and starts nothing on them. A machine that refuses, or a farm whose file
+  names no machines, shows nothing left running.
 - With the network rules on, the server reaches the farms' port, 443 unless
   `networkRules.farmsPort` says otherwise, and the cluster's name service.
-  `networkRules.farmsAt` narrows that to the addresses it names.
+  `networkRules.farmsAt` narrows that to the addresses it names. It reaches
+  the machines' port for SMB, 445 unless `networkRules.sessionsPort` says
+  otherwise, at the addresses of `networkRules.machinesAt`.
 
 ## Kept passwords
 
@@ -439,6 +447,7 @@ Everything an installation is told is one of these. The chart's
 | `networkRules.machinesAt`, `networkRules.machinePorts` | where the machines are, as the peers of a NetworkPolicy, and the ports their desktops are opened on ([opening machines](#opening-machines)) | any address, ports 3389 and 5900 |
 | `networkRules.databaseAt` | where the database is, as the peers of a NetworkPolicy; used once `database.host` is set | any address, at `database.port` |
 | `networkRules.farmsAt`, `networkRules.farmsPort` | where the farms' web access is, as the peers of a NetworkPolicy, and its port; used once `farms.account` is set | any address, port 443 |
+| `networkRules.sessionsPort` | the port on which the server asks the machines that serve a farm which sessions are open on them, at `networkRules.machinesAt`; used once `farms.account` is set | 445 |
 | `networkRules.domainControllersAt` | where the domain controllers are, as the peers of a NetworkPolicy; used once `domain.name` is set | any address, on port 88 |
 | `networkRules.authorityAt`, `networkRules.authorityPort` | where the organisation's authority is, as the peers of a NetworkPolicy, and its port; used once `domain.name` is set | any address, port 443 |
 | `monitoring.serviceMonitor`, `monitoring.alerts` | make a ServiceMonitor, and alert rules | no |

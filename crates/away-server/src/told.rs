@@ -11,6 +11,7 @@
 //! | `AWAY_SIGN_IN_AUTHORITIES_FILE` | certificates of authorities to trust besides the public ones, as PEM |
 //! | `AWAY_SIGN_IN_ASKS_FOR` | what the service is asked to say of a person (`openid profile email`) |
 //! | `AWAY_SIGN_IN_GROUPS` | the entry of a sign-in that names the person's groups (`groups`) |
+//! | `AWAY_ACCOUNT_ENTRY` | the entry of a sign-in that names the person's account in the Windows domain, as the issuer reads it (`preferred_username`) |
 //! | `AWAY_ADMINISTRATORS` | the groups whose people administer Away, with commas between |
 //! | `AWAY_RECORD_READERS` | the groups whose people read its records |
 //! | `AWAY_CONTACT` | whom people turn to when something fails |
@@ -47,6 +48,9 @@ pub struct SignIn {
     pub authorities: Option<Vec<u8>>,
     /// The entry of a sign-in that names the person's groups.
     pub groups_entry: String,
+    /// The entry of a sign-in that names the person's account in the Windows domain, as
+    /// the issuer reads it.
+    pub account_entry: String,
     /// The groups whose people administer Away.
     pub administrators: Vec<String>,
     /// The groups whose people read its records.
@@ -268,6 +272,7 @@ impl Told {
                 public,
                 authorities,
                 groups_entry: variable("AWAY_SIGN_IN_GROUPS").unwrap_or_else(|| "groups".to_string()),
+                account_entry: variable("AWAY_ACCOUNT_ENTRY").unwrap_or_else(|| "preferred_username".to_string()),
                 administrators: groups("AWAY_ADMINISTRATORS"),
                 record_readers: groups("AWAY_RECORD_READERS"),
                 looks_every: Duration::from_secs(15),

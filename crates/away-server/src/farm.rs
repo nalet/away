@@ -7,6 +7,7 @@
 //! farm's groups, so the rules give them like everything else.
 
 pub mod feed;
+pub mod hosts;
 pub mod reader;
 pub mod xml;
 

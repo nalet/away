@@ -27,6 +27,7 @@ capabilities it governs and the work packages that rest on it.
 | [ADR‑0015](./0015-a-widely-used-database-client.md) | The server speaks to its database with a client that is widely used | Accepted | — |
 | [ADR‑0016](./0016-a-picture-that-moves.md) | A picture that moves is measured, then shown whole, then taken as the machine composes it | Proposed | — |
 | [ADR‑0017](./0017-away-keeps-the-secrets-of-machines-sealed.md) | Away keeps the passwords of machines itself, sealed so that only the issuer opens them | Accepted | — |
+| [ADR‑0018](./0018-the-farms-machines-say-what-is-open-on-them.md) | The machines of a farm say which sessions are open on them, and the server asks them | Proposed | — |
 
 ## What each governs
 
@@ -51,6 +52,7 @@ The components a record is about, and the capabilities it decides most. A compon
 | [ADR‑0015](./0015-a-widely-used-database-client.md) | `server`, `database` | `keep-favourites`, `see-last-used`, `record-connections`, `record-changes` |
 | [ADR‑0016](./0016-a-picture-that-moves.md) | `session-view`, `gateway`, `picture`, `wire`, `rdp` | `show-whole-pictures`, `machine-made-pictures`, `leave-out-effects`, `play-video-smoothly` |
 | [ADR‑0017](./0017-away-keeps-the-secrets-of-machines-sealed.md) | `web`, `server`, `issuer`, `gateway`, `database`, `cluster-secrets`, `chart` | `keep-secret`, `use-kept-secret`, `protect-secrets`, `set-sign-in-way` |
+| [ADR‑0018](./0018-the-farms-machines-say-what-is-open-on-them.md) | `server`, `smb`, `machines`, `farm-feed`, `web`, `rdp`, `chart` | `keep-while-away`, `see-open-sessions` |
 <!-- end: decisions -->
 
 ## How a record is written

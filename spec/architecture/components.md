@@ -19,7 +19,7 @@ What a person's browser runs.
 | `web` | the web app: Away's pages around the sessions | web | first release | 44 |
 | `session-view` | the session view: the picture, the keys and the pointer, the shell's screen | web | there | 41 |
 
-- `web`: Built from the design system's components; the frame is Away's own until the design system has it. Keeps: in the browser's own storage, which sessions this browser has open. Code: `web/`. Runs: served by the server. Governed by [ADR‑0006](./decisions/0006-the-sign-in-is-held-by-the-server.md), [ADR‑0011](./decisions/0011-the-web-app.md), [ADR‑0017](./decisions/0017-away-keeps-the-secrets-of-machines-sealed.md).
+- `web`: Built from the design system's components; the frame is Away's own until the design system has it. Keeps: in the browser's own storage, which sessions this browser has open. Code: `web/`. Runs: served by the server. Governed by [ADR‑0006](./decisions/0006-the-sign-in-is-held-by-the-server.md), [ADR‑0011](./decisions/0011-the-web-app.md), [ADR‑0017](./decisions/0017-away-keeps-the-secrets-of-machines-sealed.md), [ADR‑0018](./decisions/0018-the-farms-machines-say-what-is-open-on-them.md).
 - `session-view`: Drawn on a canvas, apart from the pages. Code: `web/src/session/`. Runs: part of the web app. Governed by [ADR‑0004](./decisions/0004-the-session-and-its-picture.md), [ADR‑0005](./decisions/0005-the-shells-screen-in-the-browser.md), [ADR‑0011](./decisions/0011-the-web-app.md), [ADR‑0016](./decisions/0016-a-picture-that-moves.md).
 
 ## Away's parts
@@ -28,12 +28,12 @@ What the chart runs from Away's one image.
 
 | Component | Is | Kind | Comes | Carries |
 |---|---|---|---|---|
-| `server` | the server: the pages, the requests, people's sign-ins, the rules, the records | service | there | 56 |
+| `server` | the server: the pages, the requests, people's sign-ins, the rules, the records | service | there | 57 |
 | `gateway` | the gateway: the sessions, each with one connection to the browser and one to the machine | service | there | 50 |
 | `issuer` | the issuer: makes the sign-ins on machines | service | there | 15 |
 | `relay` | a relay placed in a network Away is not in | relay | later | — |
 
-- `server`: The only part that reaches the database and the sign-in service; it reaches no machine. Keeps: nothing itself; what it holds is in the database. Code: `crates/away-server/`. Runs: run by the chart, as server. Governed by [ADR‑0002](./decisions/0002-rust-one-program-one-repository.md), [ADR‑0003](./decisions/0003-three-parts-with-their-own-rights.md), [ADR‑0006](./decisions/0006-the-sign-in-is-held-by-the-server.md), [ADR‑0009](./decisions/0009-one-database-and-files.md), [ADR‑0014](./decisions/0014-a-farm-says-what-it-publishes.md), [ADR‑0015](./decisions/0015-a-widely-used-database-client.md), [ADR‑0017](./decisions/0017-away-keeps-the-secrets-of-machines-sealed.md).
+- `server`: The only part that reaches the database and the sign-in service; it reaches no machine. Keeps: nothing itself; what it holds is in the database. Code: `crates/away-server/`. Runs: run by the chart, as server. Governed by [ADR‑0002](./decisions/0002-rust-one-program-one-repository.md), [ADR‑0003](./decisions/0003-three-parts-with-their-own-rights.md), [ADR‑0006](./decisions/0006-the-sign-in-is-held-by-the-server.md), [ADR‑0009](./decisions/0009-one-database-and-files.md), [ADR‑0014](./decisions/0014-a-farm-says-what-it-publishes.md), [ADR‑0015](./decisions/0015-a-widely-used-database-client.md), [ADR‑0017](./decisions/0017-away-keeps-the-secrets-of-machines-sealed.md), [ADR‑0018](./decisions/0018-the-farms-machines-say-what-is-open-on-them.md).
 - `gateway`: The only part that reaches machines; the first release runs one. Keeps: in memory and for as long as a session lasts, its picture, a shell's last bytes and what signed it in. Code: `crates/away-gateway/`. Runs: run by the chart, as gateway. Governed by [ADR‑0002](./decisions/0002-rust-one-program-one-repository.md), [ADR‑0003](./decisions/0003-three-parts-with-their-own-rights.md), [ADR‑0004](./decisions/0004-the-session-and-its-picture.md), [ADR‑0005](./decisions/0005-the-shells-screen-in-the-browser.md), [ADR‑0007](./decisions/0007-short-lived-certificates.md), [ADR‑0016](./decisions/0016-a-picture-that-moves.md), [ADR‑0017](./decisions/0017-away-keeps-the-secrets-of-machines-sealed.md).
 - `issuer`: It checks a person's sign-in itself before it signs anything; the status page calls it signing in on machines. Keeps: nothing itself; its authority's keys and the kept accounts are the cluster's. Code: `crates/away-issuer/`. Runs: run by the chart, as issuer. Governed by [ADR‑0002](./decisions/0002-rust-one-program-one-repository.md), [ADR‑0003](./decisions/0003-three-parts-with-their-own-rights.md), [ADR‑0007](./decisions/0007-short-lived-certificates.md), [ADR‑0008](./decisions/0008-the-authority-for-windows-sign-ins.md), [ADR‑0010](./decisions/0010-secrets-live-in-the-cluster.md), [ADR‑0017](./decisions/0017-away-keeps-the-secrets-of-machines-sealed.md).
 - `relay`: For machines the gateway can't reach itself.
@@ -46,14 +46,16 @@ The libraries the parts and the session view are built from.
 |---|---|---|---|---|
 | `rdp` | the RDP code | library | first release | 13 |
 | `windows-sign-in` | the Windows sign-in: Kerberos, the sign-in before the desktop, the smart card in memory | library | first release | 3 |
+| `smb` | the SMB code: asks a Windows machine, over SMB and RPC, which sessions are open on it and what runs in them | library | there | 1 |
 | `vnc` | the VNC code | library | first release | 2 |
 | `ssh` | the SSH code | library | first release | 3 |
 | `shell-screen` | the shell's screen: turns what a shell writes into what it shows | library | first release | 7 |
 | `picture` | the picture: a desktop as the gateway keeps it, and the rectangles it sends | library | first release | 5 |
 | `wire` | the session's messages between the browser and the gateway | contract | there | 4 |
 
-- `rdp`: For a Windows desktop and its programs, and for desktops of other systems that speak RDP. Code: `crates/away-rdp/`. Runs: in the gateway. Governed by [ADR‑0001](./decisions/0001-own-protocol-code.md), [ADR‑0016](./decisions/0016-a-picture-that-moves.md).
+- `rdp`: For a Windows desktop and its programs, and for desktops of other systems that speak RDP. Code: `crates/away-rdp/`. Runs: in the gateway. Governed by [ADR‑0001](./decisions/0001-own-protocol-code.md), [ADR‑0016](./decisions/0016-a-picture-that-moves.md), [ADR‑0018](./decisions/0018-the-farms-machines-say-what-is-open-on-them.md).
 - `windows-sign-in`: Code: `crates/away-winauth/`. Runs: in the gateway. Governed by [ADR‑0001](./decisions/0001-own-protocol-code.md), [ADR‑0007](./decisions/0007-short-lived-certificates.md).
+- `smb`: For the machines of a farm alone, as the account that reads the farms' feeds; it starts and changes nothing. Code: `crates/away-smb/`. Runs: in the server. Governed by [ADR‑0018](./decisions/0018-the-farms-machines-say-what-is-open-on-them.md).
 - `vnc`: Code: `crates/away-vnc/`. Runs: in the gateway. Governed by [ADR‑0001](./decisions/0001-own-protocol-code.md).
 - `ssh`: Code: `crates/away-ssh/`. Runs: in the gateway. Governed by [ADR‑0001](./decisions/0001-own-protocol-code.md), [ADR‑0007](./decisions/0007-short-lived-certificates.md).
 - `shell-screen`: What is elsewhere called a terminal emulator; later it runs in the gateway too, to hold a shell while the browser is closed. Code: `crates/away-term/`. Runs: in the browser, as WebAssembly. Governed by [ADR‑0001](./decisions/0001-own-protocol-code.md), [ADR‑0005](./decisions/0005-the-shells-screen-in-the-browser.md).
@@ -91,8 +93,8 @@ What Away reaches and does not run.
 | `monitoring` | the monitoring: the one that is there | monitoring | first release | — |
 
 - `sign-in-service`: Any provider that speaks OpenID Connect. Keeps: the people and their groups. Governed by [ADR‑0006](./decisions/0006-the-sign-in-is-held-by-the-server.md).
-- `machines`: Reached the way each already offers: RDP, VNC or SSH; nothing of Away's runs on them.
-- `farm-feed`: Only where the files name a farm: the farm's own web access, which the server asks and opens nothing on. Keeps: the desktops and the programs the farm publishes. Governed by [ADR‑0014](./decisions/0014-a-farm-says-what-it-publishes.md).
+- `machines`: Reached the way each already offers: RDP, VNC or SSH; nothing of Away's runs on them. Governed by [ADR‑0018](./decisions/0018-the-farms-machines-say-what-is-open-on-them.md).
+- `farm-feed`: Only where the files name a farm: the farm's own web access, which the server asks and opens nothing on. Keeps: the desktops and the programs the farm publishes. Governed by [ADR‑0014](./decisions/0014-a-farm-says-what-it-publishes.md), [ADR‑0018](./decisions/0018-the-farms-machines-say-what-is-open-on-them.md).
 - `domain`: For signing in on its machines as oneself; an installation without one leaves it out and lacks nothing else. Keeps: the accounts. Governed by [ADR‑0008](./decisions/0008-the-authority-for-windows-sign-ins.md).
 - `authority`: Where the configuration says that the organisation's own authority issues the Windows sign-ins. Governed by [ADR‑0008](./decisions/0008-the-authority-for-windows-sign-ins.md).
 - `log-system`: It collects the lines every part puts out.
@@ -112,7 +114,7 @@ What builds, tests, installs and describes Away.
 | `registry` | the registry the project publishes to | registry | there | — |
 | `docs` | the documentation, the specification and the site | docs | there | 5 |
 
-- `chart`: No kinds of its own and no rights beyond its namespace. Code: `chart/`. Governed by [ADR‑0003](./decisions/0003-three-parts-with-their-own-rights.md), [ADR‑0012](./decisions/0012-one-chart-no-special-rights.md), [ADR‑0017](./decisions/0017-away-keeps-the-secrets-of-machines-sealed.md).
+- `chart`: No kinds of its own and no rights beyond its namespace. Code: `chart/`. Governed by [ADR‑0003](./decisions/0003-three-parts-with-their-own-rights.md), [ADR‑0012](./decisions/0012-one-chart-no-special-rights.md), [ADR‑0017](./decisions/0017-away-keeps-the-secrets-of-machines-sealed.md), [ADR‑0018](./decisions/0018-the-farms-machines-say-what-is-open-on-them.md).
 - `pipelines`: Code: `.github/workflows/`. Runs: on GitHub. Governed by [ADR‑0002](./decisions/0002-rust-one-program-one-repository.md), [ADR‑0013](./decisions/0013-built-tested-signed-by-the-pipelines.md).
 - `site-pipeline`: Code: `.github/workflows/site.yml`. Runs: on GitHub. Governed by [ADR‑0013](./decisions/0013-built-tested-signed-by-the-pipelines.md).
 - `test-program`: What the two proofs are shown with; it is not in the image. Code: `crates/away-try/`. Runs: by hand, and by the pipeline: against a stand-in and the test servers.

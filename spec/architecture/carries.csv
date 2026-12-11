@@ -10,7 +10,7 @@ open-several,web ; session-view ; gateway,
 open-in-own-tab,web ; session-view,
 see-connecting-steps,session-view ; gateway ; wire,
 reconnect-by-itself,session-view ; gateway,
-keep-while-away,web ; gateway,The desktop goes on at its machine; opening the machine again picks it up
+keep-while-away,web ; gateway ; server ; smb,"The desktop goes on at its machine; opening it again picks it up. On a farm the server asks the machines what was left, and opens it with no program started"
 see-why-ended,web ; session-view ; server ; gateway,
 see-in-use,web ; server,The server knows which sessions run on a machine
 fit-to-window,session-view ; gateway ; picture,

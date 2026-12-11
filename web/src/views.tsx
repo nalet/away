@@ -1,19 +1,30 @@
-// The pages inside the frame that are neither home nor the administration: the sessions,
-// of which this version opens none, the settings, and what Away says of itself.
+// The pages inside the frame that are neither home nor the administration: the sessions
+// left running on the machines of a farm, the settings, and what Away says of itself.
 import { Button, Card, Code, Divider, EmptyState, Input, Table } from '@nalet/design-system';
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { LeftRunning, useLeftRunning } from './LeftRunning';
 import { ABOUT, addressOf, inPlace } from './place';
 import { texts } from './texts';
 import { askBuiltFrom } from './who';
 import type { Part, Who } from './who';
 
-export function Sessions() {
+export function Sessions({ go }: { go: (to: string) => void }) {
+  const left = useLeftRunning();
+  if (left === null) return <div className="fill" aria-busy="true" />;
+  if (left.length === 0) {
+    return (
+      <div className="fill">
+        <h1 className="unseen">{texts.views.sessions}</h1>
+        <EmptyState illustration="empty" size="lg" title={texts.sessions.title} description={texts.sessions.why} />
+      </div>
+    );
+  }
   return (
-    <div className="fill">
+    <div className="pg wide">
       <h1 className="unseen">{texts.views.sessions}</h1>
-      <EmptyState illustration="empty" size="lg" title={texts.sessions.title} />
+      <LeftRunning left={left} go={go} />
     </div>
   );
 }

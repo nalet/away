@@ -60,9 +60,9 @@ type State =
   | { is: 'open' }
   | { is: 'ended'; why: string };
 
-// One session with a machine's desktop, or with one of its programs: from asking the
-// server for it to its end.
-function useSession(machine: string, program: string | null, method?: string) {
+// One session with a machine's desktop, or with one of its programs, or with the programs
+// left running on it: from asking the server for it to its end.
+function useSession(machine: string, program: string | null, method?: string, picksUp?: boolean) {
   const [state, setState] = useState<State>({ is: 'opening', step: null, asks: null });
   // the windows of the programs, from the front one back
   const [windows, setWindows] = useState<WindowOf[]>([]);
@@ -189,7 +189,10 @@ function useSession(machine: string, program: string | null, method?: string) {
     };
     const begin = async (anew: boolean) => {
       const [asked, layout] = await Promise.all([
-        fetch(`/api/sessions?${new URLSearchParams({ machine, ...(program === null ? {} : { program }), ...(method ? { signs_in: method } : {}) })}`, { method: 'POST', headers: { 'x-away': '1' } }),
+        fetch(`/api/sessions?${new URLSearchParams({ machine, ...(picksUp ? { picks_up: '1' } : program === null ? {} : { program }), ...(method ? { signs_in: method } : {}) })}`, {
+          method: 'POST',
+          headers: { 'x-away': '1' },
+        }),
         layoutOf(),
       ]);
       if (over) return;
@@ -413,7 +416,7 @@ function useSession(machine: string, program: string | null, method?: string) {
       pointerIs('usual');
       if (shownAs) URL.revokeObjectURL(shownAs);
     };
-  }, [machine, program, method, attempt, canvas]);
+  }, [machine, program, method, picksUp, attempt, canvas]);
 
   const say = useCallback((message: string | Uint8Array<ArrayBuffer>) => {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(message);
@@ -486,6 +489,8 @@ interface SessionProps {
   method?: string;
   name: string;
   program: string | null;
+  // the programs left running on the machine, picked up where they were left
+  picksUp?: boolean;
   go: (to: string) => void;
   contact: string | null;
 }
@@ -505,12 +510,15 @@ export function Session({ showMachine, ...session }: SessionProps & { showMachin
   return <BrowserSession {...session} machine={machine} />;
 }
 
-// The page of a session with a machine's desktop, or with one of its programs.
-function BrowserSession({ name, program, method, go, contact, machine }: SessionProps & { machine: Machine | null }) {
+// The page of a session with a machine's desktop, or with one of its programs, or with
+// the programs left running on it: these are a session of programs, named as one.
+function BrowserSession({ name, program: asked, method, picksUp, go, contact, machine }: SessionProps & { machine: Machine | null }) {
+  const program = picksUp ? texts.leftRunning.apps : asked;
   const { state, windows, inFront, allShows, icons, tray, trayPictures, layout, written, started, passes, copied, have, giveUp, gave, give, canvas, say, lost, tryNow, leave, again, waking, cameBack } = useSession(
     name,
     program,
     method,
+    picksUp,
   );
   const toMachines = () => go(machine ? pageOf(name) : addressOf.machines);
 
@@ -584,7 +592,7 @@ function BrowserSession({ name, program, method, go, contact, machine }: Session
       </div>
     );
   }
-  return <Opening name={name} program={program} machine={machine} state={state} say={say} again={again} toMachines={toMachines} contact={contact} />;
+  return <Opening name={name} program={program} picksUp={picksUp} machine={machine} state={state} say={say} again={again} toMachines={toMachines} contact={contact} />;
 }
 
 // The steps of a connection: which are done, which runs, which failed and why, and what
@@ -592,6 +600,7 @@ function BrowserSession({ name, program, method, go, contact, machine }: Session
 function Opening({
   name,
   program,
+  picksUp,
   machine,
   state,
   say,
@@ -601,6 +610,7 @@ function Opening({
 }: {
   name: string;
   program: string | null;
+  picksUp?: boolean;
   machine: Machine | null;
   state: Extract<State, { is: 'opening' | 'failed' }>;
   say: (message: string) => void;
@@ -638,7 +648,7 @@ function Opening({
           <div className="col">
             <h1 className="name asis">{program ?? name}</h1>
             <span className="label">
-              {program !== null ? texts.programOn(name) : machine ? texts.machine.desktopOf[machine.kind] : texts.machine.desktop}
+              {picksUp ? texts.leftRunning.on(name) : program !== null ? texts.programOn(name) : machine ? texts.machine.desktopOf[machine.kind] : texts.machine.desktop}
             </span>
           </div>
         </div>

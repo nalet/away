@@ -6,6 +6,7 @@ import { AppWindow, ArrowLeft, Monitor, Search, SquareTerminal, Star } from 'luc
 import type { LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
+import { LeftRunning, useLeftRunning } from './LeftRunning';
 import { entriesOf, found, opensDesktop, opensPrograms, pageOf, useFavourites, useMachines } from './machines';
 import type { Entry, Machine, Stars } from './machines';
 import { addressOf, desktopOf, inPlace, programOf } from './place';
@@ -80,6 +81,8 @@ function starred(stars: Stars, machines: Machine[]): Entry[] {
 export function Opens({ which, go, contact }: { which: Which; go: (to: string) => void; contact: string | null }) {
   const [machines, again] = useMachines();
   const stars = useFavourites();
+  // what the person left running on the machines of a farm is on home, first
+  const left = useLeftRunning(which === 'home');
   const [sought, setSought] = useState('');
   const t = texts.opens[which];
 
@@ -95,26 +98,38 @@ export function Opens({ which, go, contact }: { which: Which; go: (to: string) =
   // where Away keeps what is starred, home is the place for it
   const favourites = which === 'home' && stars.kept;
   if (favourites && entriesFor(which, machines).length > 0 && starred(stars, machines).length === 0) {
+    const nothingStarred = (
+      <EmptyState
+        illustration="empty"
+        size="lg"
+        headingLevel={2}
+        title={texts.stars.none}
+        description={texts.stars.noneWhy}
+        actions={
+          <>
+            <a className="nc-btn nc-btn--primary nc-btn--md" href={addressOf.programs} onClick={inPlace(go, addressOf.programs)}>
+              <span className="nc-btn__label">{texts.views.programs}</span>
+            </a>
+            <a className="nc-btn nc-btn--default nc-btn--md" href={addressOf.machines} onClick={inPlace(go, addressOf.machines)}>
+              <span className="nc-btn__label">{texts.views.machines}</span>
+            </a>
+          </>
+        }
+      />
+    );
+    if (left && left.length > 0) {
+      return (
+        <div className="pg wide">
+          <h1 className="unseen">{texts.views[which]}</h1>
+          <LeftRunning left={left} go={go} />
+          {nothingStarred}
+        </div>
+      );
+    }
     return (
       <div className="fill">
         <h1 className="unseen">{texts.views[which]}</h1>
-        <EmptyState
-          illustration="empty"
-          size="lg"
-          headingLevel={2}
-          title={texts.stars.none}
-          description={texts.stars.noneWhy}
-          actions={
-            <>
-              <a className="nc-btn nc-btn--primary nc-btn--md" href={addressOf.programs} onClick={inPlace(go, addressOf.programs)}>
-                <span className="nc-btn__label">{texts.views.programs}</span>
-              </a>
-              <a className="nc-btn nc-btn--default nc-btn--md" href={addressOf.machines} onClick={inPlace(go, addressOf.machines)}>
-                <span className="nc-btn__label">{texts.views.machines}</span>
-              </a>
-            </>
-          }
-        />
+        {nothingStarred}
       </div>
     );
   }
@@ -148,6 +163,7 @@ export function Opens({ which, go, contact }: { which: Which; go: (to: string) =
           onChange={(event) => setSought(event.target.value)}
         />
       </div>
+      {left && !sought.trim() && <LeftRunning left={left} go={go} />}
       {shown.length === 0 && (
         <div className="nomatch" role="status">
           <p>{t.noMatch(sought.trim())}</p>

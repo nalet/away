@@ -31,6 +31,7 @@ first release unless its note begins with *There* or *Later*.
 | `server` | reads | `files` | the mounted files | At its start and on every change. |
 | `server` | reads | `cluster-secrets` | its own: the client's secret, the key for what the database holds encrypted, its signing key, the password of the account that reads the farms' feeds, the certificate of the key kept passwords are sealed to | Mounted. |
 | `server` | fetches | `farm-feed` | HTTPS | Only where the files name a farm: what the farm publishes, each thing's icon and how it is reached, every five minutes, as an account that opens nothing. |
+| `server` | asks | `machines` | SMB, port 445 | Only the machines a farm's entry names, as the account that reads the farms' feeds: which sessions are open on them, whose, since when, and what runs in them; nothing is started or changed. |
 | `server` | calls | `gateway` | internal | End a session, test a machine, announce an update. |
 | `gateway` | calls | `server` | internal | Take over a session with its ticket; report its steps, its use and its end. |
 | `gateway` | asks | `issuer` | internal | For one session: a certificate for its key, a kept password, or a signature with a kept key. |
@@ -44,6 +45,7 @@ first release unless its note begins with *There* or *Later*.
 | `gateway` | uses | `ssh` | — | — |
 | `gateway` | uses | `picture` | — | — |
 | `gateway` | uses | `wire` | — | — |
+| `server` | uses | `smb` | — | There. |
 | `issuer` | fetches | `sign-in-service` | the provider's public keys | To check a person's sign-in itself. |
 | `issuer` | reads | `cluster-secrets` | its authority's keys, the kept accounts and the key that opens the passwords Away keeps | The one part that may read the kept accounts or open a kept password. |
 | `issuer` | asks | `authority` | the pages the authority publishes for asking it, over TLS | Only where the configuration says that the organisation's own authority issues. The issuer is signed in there with a ticket of the domain's, bound to the connection. |
@@ -59,6 +61,7 @@ first release unless its note begins with *There* or *Later*.
 | From |  | To | On | Note |
 |---|---|---|---|---|
 | `rdp` | uses | `windows-sign-in` | — | — |
+| `smb` | uses | `rdp` | — | For NTLM, which signing in on a desktop has too. |
 
 ## What Away rests on
 
@@ -85,4 +88,5 @@ first release unless its note begins with *There* or *Later*.
 | `pipelines` | tests | `test-servers` | on every change | — |
 | `site-pipeline` | publishes | `docs` | the site | There. |
 | `test-program` | uses | `rdp` | — | — |
+| `test-program` | uses | `smb` | — | There. |
 <!-- end: connections -->

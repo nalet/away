@@ -21,7 +21,7 @@ Getting a machine's desktop, one of its programs or its shell on the screen, and
 | Open a session in a browser tab or window of its own | person | v1 | v1 | v1 | — | `open-in-own-tab` |
 | See how far a connection has come, and which step failed and why | person | built | built | v1 | — | `see-connecting-steps` |
 | Come back to a session by itself after the connection dropped | system | v1 | v1 | v1 | — | `reconnect-by-itself` |
-| Leave a session running while the browser is closed, and pick it up again | person | v1 | v1 | later | — | `keep-while-away` |
+| Leave a session running while the browser is closed, and pick it up again | person | partial | v1 | later | — | `keep-while-away` |
 | Choose between leaving a desktop running and signing out of the machine | person | no | — | — | — | `leave-or-sign-out` |
 | See why a session ended, and open it again from there | person | v1 | v1 | v1 | — | `see-why-ended` |
 | See that a desktop is in use by someone else, where opening it would take it from them or show their screen | person | v1 | v1 | — | — | `see-in-use` |
@@ -38,7 +38,7 @@ Getting a machine's desktop, one of its programs or its shell on the screen, and
 - *See a machine's open windows in a list beside them, and bring one to the front, also one made small*: programs bring no task bar of the machine's, so the list is how a window that was made small is reached.
 - *See how far a connection has come, and which step failed and why*: reaching the machine, checking who it is, signing in, the first picture.
 - *Come back to a session by itself after the connection dropped*: a desktop goes on at its machine meanwhile; a shell is held by Away for a few minutes, while its page stays open.
-- *Leave a session running while the browser is closed, and pick it up again*: a desktop goes on running on its machine; a shell has to be held by Away.
+- *Leave a session running while the browser is closed, and pick it up again*: a desktop goes on running on its machine; a shell has to be held by Away; on a farm, home shows what was left as Apps or a Desktop, and a click picks it up.
 - *Choose between leaving a desktop running and signing out of the machine*: Away only ends the connection, so that a desktop is taken along to another device; signing out is done at the machine.
 - *See why a session ended, and open it again from there*: nobody used it, an administrator ended it, the right to it is gone, the machine closed it, it was opened elsewhere.
 - *See that a desktop is in use by someone else, where opening it would take it from them or show their screen*: a desktop with one screen for everyone, or one account that several people are signed in with.

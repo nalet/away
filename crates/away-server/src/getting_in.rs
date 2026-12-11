@@ -25,6 +25,7 @@
 //! the minutes a sign-in is under way one that ties it to the browser that began it.
 //! Neither can be read by a script, and neither is sent to anyone but Away.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use away_part::address::read_form;
@@ -38,7 +39,7 @@ use hyper::{Method, Request, StatusCode};
 
 use crate::records::Records;
 use crate::register::files::Register;
-use crate::register::{Over, SignsIn};
+use crate::register::{Machine, Over, SignsIn};
 use crate::service::{Failed, Service};
 use crate::sessions::{way_of_signing_in, Asked, Sessions};
 use crate::sign_ins::{Failure, Person, SignIns, KEPT_FOR};
@@ -74,6 +75,21 @@ struct Signing {
     renewing: tokio::sync::Mutex<()>,
 }
 
+/// Whether a machine still offers the program a session is for, where it is for one, on
+/// the port it was opened on: that program, or its programs with none started, where
+/// the session picks up the programs the person left running.
+fn offers_program(machine: &Machine, (name, run): &(String, String), port: u16) -> bool {
+    machine.desktop.map_or(3389, |(_, port)| port) == port
+        && match name.is_empty() && run.is_empty() {
+            true => !machine.programs.is_empty(),
+            false => machine.programs.iter().any(|offered| &offered.name == name && &offered.run == run),
+        }
+}
+
+/// A farm as a person reaches it: the machine of its programs, its first desktop, and the
+/// machines that serve it.
+type OfAFarm<'a> = (Option<&'a Machine>, Option<&'a Machine>, &'a [String]);
+
 /// Everything that getting in needs.
 pub struct GettingIn {
     contact: Option<String>,
@@ -89,13 +105,16 @@ pub struct GettingIn {
     sessions: Sessions,
     /// The key the secrets Away keeps are sealed to, where it keeps any.
     keeping: Option<crate::keeping::Keeping>,
+    /// What asks the machines that serve farms what is open on them, where Away is
+    /// given an account for the farms.
+    hosts: Option<Arc<crate::farm::hosts::Hosts>>,
     part: Part,
 }
 
 impl GettingIn {
     /// Getting in, as the installation is told. Gives the reason where the authorities
     /// it is told to trust can't be used.
-    pub fn new(told: Told, part: Part) -> Result<GettingIn, String> {
+    pub fn new(told: Told, part: Part, hosts: Option<Arc<crate::farm::hosts::Hosts>>) -> Result<GettingIn, String> {
         let signing = match told.sign_in {
             Some(sign_in) => {
                 let client = Client::new(sign_in.authorities.as_deref())?;
@@ -153,6 +172,7 @@ impl GettingIn {
             records,
             sessions: Sessions::default(),
             keeping,
+            hosts,
             part,
         })
     }
@@ -182,8 +202,9 @@ impl GettingIn {
             ("/api/kept", true) => self.kept_secrets(request).await,
             ("/api/kept", _) if request.method() == Method::DELETE => self.forget(request).await,
             ("/api/kept", _) => plain(StatusCode::METHOD_NOT_ALLOWED, "This address answers GET, PUT and DELETE.\n"),
+            ("/api/sessions", true) => self.left_running(request).await,
             ("/api/sessions", _) if request.method() == Method::POST => self.open(request).await,
-            ("/api/sessions", _) => plain(StatusCode::METHOD_NOT_ALLOWED, "This address only answers POST.\n"),
+            ("/api/sessions", _) => plain(StatusCode::METHOD_NOT_ALLOWED, "This address answers GET and POST.\n"),
             ("/licence.txt", true) => answer(StatusCode::OK, "text/plain; charset=utf-8", LICENCE_TEXT),
             ("/sign-in", true) => self.begin(request).await,
             ("/sign-in/back", true) => self.back(request).await,
@@ -227,6 +248,105 @@ impl GettingIn {
         let (in_force, _) = self.register.in_force();
         let machines: Vec<Json> = in_force.reached_by(&person.groups).into_iter().map(|(machine, _)| machine.for_a_person()).collect();
         answer(StatusCode::OK, "application/json", Json::object([("machines", Json::List(machines))]).write())
+    }
+
+    /// The person's sessions at the machines of the farms they reach: those they left
+    /// running, to pick up, and those they use elsewhere now, whichever program opened
+    /// them. Each with what to open to get back to it, and the farm's programs that run
+    /// in it.
+    async fn left_running(&self, request: &Request<Incoming>) -> Answer {
+        use crate::farm::hosts;
+        let Some((_, person)) = self.signed_in(request) else {
+            return plain(StatusCode::UNAUTHORIZED, "This is for people who are signed in.\n");
+        };
+        let empty = || answer(StatusCode::OK, "application/json", Json::object([("sessions", Json::List(Vec::new()))]).write());
+        let (Some(asks), Some(account)) = (&self.hosts, person.account.as_deref()) else { return empty() };
+        let (in_force, _) = self.register.in_force();
+        // each farm the person reaches: the machine of its programs, its first desktop,
+        // and the machines that serve it
+        let mut farms: BTreeMap<&str, OfAFarm> = BTreeMap::new();
+        for (machine, _) in in_force.reached_by(&person.groups) {
+            let Some(farm) = machine.farm.as_deref() else { continue };
+            let held = farms.entry(farm).or_insert((None, None, &machine.served_by));
+            match machine.desktop {
+                None if !machine.programs.is_empty() => held.0 = Some(machine),
+                Some(_) => {
+                    held.1.get_or_insert(machine);
+                }
+                None => {}
+            }
+        }
+        // every machine is asked at once: one that doesn't answer holds up none of the others
+        let now = time::now().as_secs();
+        let mut asked = tokio::task::JoinSet::new();
+        for host in farms.values().flat_map(|(_, _, served_by)| served_by.iter()).collect::<std::collections::BTreeSet<_>>() {
+            let (asks, host) = (Arc::clone(asks), host.clone());
+            asked.spawn(async move {
+                let said = asks.open_on(&host, now).await;
+                (host, said)
+            });
+        }
+        let mut said = BTreeMap::new();
+        while let Some(answered) = asked.join_next().await {
+            if let Ok((host, seen)) = answered {
+                said.insert(host, seen);
+            }
+        }
+        let mut found: Vec<(u64, Json)> = Vec::new();
+        for (farm, (programs, desktop, served_by)) in farms {
+            for host in served_by {
+                let Some(seen) = said.get(host) else { continue };
+                let seen = match seen {
+                    Ok(seen) => seen,
+                    Err(why) => {
+                        self.part.lines.warn(
+                            "a machine of a farm did not say what is open on it",
+                            &[("farm", farm.into()), ("machine", host.as_str().into()), ("why", why.as_str().into())],
+                        );
+                        continue;
+                    }
+                };
+                for session in seen.iter().filter(|session| hosts::is_theirs(session, account, asks.domain())) {
+                    // a session of programs is picked up through the farm's programs, a
+                    // desktop through its desktop
+                    let (opens, picks_up) = match session.holds_programs() {
+                        true => (programs, true),
+                        false => (desktop, false),
+                    };
+                    let Some(opens) = opens else { continue };
+                    let running = hosts::running(session, programs.map_or(&[][..], |programs| &programs.programs));
+                    let since = hosts::since(session);
+                    found.push((
+                        since.unwrap_or(0),
+                        Json::object([
+                            ("farm", farm.into()),
+                            ("machine", opens.name.as_str().into()),
+                            ("picks_up", picks_up.into()),
+                            ("in_use", hosts::in_use(session).into()),
+                            ("since", since.map_or(Json::Null, Json::from)),
+                            (
+                                "programs",
+                                Json::List(
+                                    running
+                                        .iter()
+                                        .map(|program| {
+                                            Json::object([
+                                                ("name", program.name.as_str().into()),
+                                                ("icon", program.icon.as_deref().map_or(Json::Null, Json::from)),
+                                            ])
+                                        })
+                                        .collect(),
+                                ),
+                            ),
+                        ]),
+                    ));
+                }
+            }
+        }
+        // the one left last comes first
+        found.sort_by_key(|(since, _)| std::cmp::Reverse(*since));
+        let sessions = Json::List(found.into_iter().map(|(_, session)| session).collect());
+        answer(StatusCode::OK, "application/json", Json::object([("sessions", sessions)]).write())
     }
 
     /// The picture a program has as its icon, for whoever is signed in. A picture is
@@ -398,33 +518,36 @@ impl GettingIn {
             }
             (None, Some(code)) => match signing.service.exchange(code, &begun.proof, &begun.number, now).await {
                 Err(failed) => self.failed(signing, &begun.browser, failed, now),
-                Ok(signed) => match signed.says.as_ref().and_then(|says| Person::read(says, &signing.told.groups_entry)) {
-                    None => {
-                        let failed = Failed::Unusable("What the sign-in service signed doesn't say who signed in.".to_string());
-                        self.failed(signing, &begun.browser, failed, now)
-                    }
-                    Some(person) => {
-                        // a sign-in of this browser that ran out is good again for the same
-                        // person; anybody else gets a new one, and the old one ends
-                        let had = cookie(request, SIGNED_IN);
-                        let name = match had {
-                            Some(had) if signing.sign_ins.again(had, person.clone(), &signed, now) => had.to_string(),
-                            _ => {
-                                if let Some((_, Some(renewal))) = had.and_then(|had| signing.sign_ins.end(had)) {
-                                    signing.service.forget(&renewal).await;
+                Ok(signed) => {
+                    match signed.says.as_ref().and_then(|says| Person::read(says, &signing.told.groups_entry, &signing.told.account_entry))
+                    {
+                        None => {
+                            let failed = Failed::Unusable("What the sign-in service signed doesn't say who signed in.".to_string());
+                            self.failed(signing, &begun.browser, failed, now)
+                        }
+                        Some(person) => {
+                            // a sign-in of this browser that ran out is good again for the same
+                            // person; anybody else gets a new one, and the old one ends
+                            let had = cookie(request, SIGNED_IN);
+                            let name = match had {
+                                Some(had) if signing.sign_ins.again(had, person.clone(), &signed, now) => had.to_string(),
+                                _ => {
+                                    if let Some((_, Some(renewal))) = had.and_then(|had| signing.sign_ins.end(had)) {
+                                        signing.service.forget(&renewal).await;
+                                    }
+                                    signing.sign_ins.hold(person.clone(), &signed, now)
                                 }
-                                signing.sign_ins.hold(person.clone(), &signed, now)
-                            }
-                        };
-                        self.part
-                            .lines
-                            .info("signed in", &[("who", (&person.subject).into()), ("groups", (person.groups.len() as u64).into())]);
-                        self.count(signing);
-                        let mut answer = go_to(&begun.to);
-                        set_cookie(&mut answer, SIGNED_IN, &name, KEPT_FOR);
-                        answer
+                            };
+                            self.part
+                                .lines
+                                .info("signed in", &[("who", (&person.subject).into()), ("groups", (person.groups.len() as u64).into())]);
+                            self.count(signing);
+                            let mut answer = go_to(&begun.to);
+                            set_cookie(&mut answer, SIGNED_IN, &name, KEPT_FOR);
+                            answer
+                        }
                     }
-                },
+                }
             },
         };
         // the sign-in is no longer under way, unless its failure is still to be said
@@ -537,7 +660,19 @@ impl GettingIn {
         // what Away opens so far: a desktop, over RDP or over VNC, of one machine or of a
         // farm's collection, and the programs of a Windows machine
         let asked_for = named.iter().find(|(its, value)| its == "program" && !value.is_empty()).map(|(_, value)| value.as_str());
+        // a session of programs the person left running is picked up with none started
+        let picks_up = named.iter().any(|(its, value)| its == "picks_up" && value == "1");
         let (over, port, program) = match asked_for {
+            None if picks_up => {
+                if machine.programs.is_empty() {
+                    return plain(StatusCode::NOT_FOUND, "This machine has no programs to pick up.\n");
+                }
+                let port = match machine.desktop {
+                    Some((Over::Rdp, port)) => port,
+                    _ => 3389,
+                };
+                (Over::Rdp, port, Some((String::new(), String::new())))
+            }
             None => {
                 let Some((over, port)) = machine.desktop else {
                     return plain(
@@ -575,7 +710,15 @@ impl GettingIn {
             person: Some((person.subject.clone(), person.name.clone())),
             machine: Some(machine.name.clone()),
             details: Json::object([
-                ("way", if program.is_some() { "program" } else { "desktop" }.into()),
+                (
+                    "way",
+                    match &program {
+                        Some((name, _)) if name.is_empty() => "picks-up",
+                        Some(_) => "program",
+                        None => "desktop",
+                    }
+                    .into(),
+                ),
                 ("program", program.as_ref().map_or(Json::Null, |(name, _)| name.as_str().into())),
                 ("address", machine.address.as_str().into()),
                 ("port", u64::from(port).into()),
@@ -652,10 +795,7 @@ impl GettingIn {
                         && machine.served_by == asked.served_by
                         && (match &asked.program {
                             None => machine.desktop == Some((asked.over, asked.port)),
-                            Some((name, run)) => {
-                                machine.programs.iter().any(|p| &p.name == name && &p.run == run)
-                                    && machine.desktop.map_or(3389, |(_, port)| port) == asked.port
-                            }
+                            Some(program) => offers_program(machine, program, asked.port),
                         })
                         && in_force.reached_by(&asked.person.groups).iter().any(|(allowed, _)| allowed.name == asked.machine)
                 });
@@ -726,7 +866,7 @@ impl GettingIn {
                 return plain(StatusCode::BAD_GATEWAY, "The sign-in service did not sign anew who this person is.\n");
             }
         };
-        signing.sign_ins.renewed(&running.sign_in, &signed, &signing.told.groups_entry, now);
+        signing.sign_ins.renewed(&running.sign_in, &signed, (&signing.told.groups_entry, &signing.told.account_entry), now);
         drop(renewing);
         // whoever the service now says this is has to be the person the session is of
         let still_them = signing
@@ -752,10 +892,7 @@ impl GettingIn {
                             None => machine.desktop.is_some_and(|(over, port)| {
                                 port == running.port && (over == Over::Rdp || (over == Over::Vnc && running.kept.is_some()))
                             }),
-                            Some((name, run)) => {
-                                machine.programs.iter().any(|p| &p.name == name && &p.run == run)
-                                    && machine.desktop.map_or(3389, |(_, port)| port) == running.port
-                            }
+                            Some(program) => offers_program(machine, program, running.port),
                         })
                 })
         });
@@ -1179,7 +1316,7 @@ impl GettingIn {
             let _renewing = signing.renewing.lock().await;
             let Some(renewal) = signing.sign_ins.renewal_of(&name) else { continue };
             match signing.service.renew(&renewal, now).await {
-                Ok(signed) => signing.sign_ins.renewed(&name, &signed, &signing.told.groups_entry, now),
+                Ok(signed) => signing.sign_ins.renewed(&name, &signed, (&signing.told.groups_entry, &signing.told.account_entry), now),
                 Err(Failed::Refused(why)) => {
                     signing.sign_ins.refused(&name);
                     self.part.lines.info("a sign-in ran out", &[("details", (&why).into())]);

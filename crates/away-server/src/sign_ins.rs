@@ -48,12 +48,15 @@ pub struct Person {
     pub address: Option<String>,
     /// The groups they are in.
     pub groups: Vec<String>,
+    /// The account their sign-in names in the Windows domain, as it names it, where it
+    /// names one: `alex.urban`, `CORP\alex.urban` or `alex.urban@corp.example`.
+    pub account: Option<String>,
 }
 
 impl Person {
     /// Reads who somebody is from what the service signed. The groups are in the entry
-    /// the operator named.
-    pub fn read(says: &Json, groups_entry: &str) -> Option<Person> {
+    /// the operator named, and so is the account.
+    pub fn read(says: &Json, groups_entry: &str, account_entry: &str) -> Option<Person> {
         let subject = says.text_of("sub")?.to_string();
         let address = says.text_of("email").map(str::to_string);
         let name = ["name", "preferred_username", "email"]
@@ -66,7 +69,8 @@ impl Person {
             Some(Json::Text(one)) => vec![one.clone()],
             _ => Vec::new(),
         };
-        Some(Person { subject, name, address, groups })
+        let account = says.text_of(account_entry).map(str::trim).filter(|account| !account.is_empty()).map(str::to_string);
+        Some(Person { subject, name, address, groups, account })
     }
 
     /// The letters an avatar shows: the first of the first and of the last word of the
@@ -277,11 +281,11 @@ impl SignIns {
 
     /// A sign-in was renewed. Where the service said who the person is once more, it is
     /// taken anew, unless it is suddenly somebody else, which ends the sign-in.
-    pub fn renewed(&self, name: &str, signed: &Signed, groups_entry: &str, now: u64) {
+    pub fn renewed(&self, name: &str, signed: &Signed, entries: (&str, &str), now: u64) {
         let mut all = self.all();
         let Some(held) = all.held.get_mut(name) else { return };
         if let Some(says) = &signed.says {
-            match Person::read(says, groups_entry) {
+            match Person::read(says, entries.0, entries.1) {
                 Some(person) if person.subject == held.person.subject => held.person = person,
                 _ => {
                     held.ran_out = true;
@@ -342,28 +346,36 @@ mod tests {
 
     #[test]
     fn a_person_is_read_from_what_the_service_signed() {
-        let person = Person::read(&says("7c1f"), "groups").unwrap();
+        let person = Person::read(&says("7c1f"), "groups", "preferred_username").unwrap();
         assert_eq!(
             person,
             Person {
                 subject: "7c1f".into(),
                 name: "Alex Urban".into(),
                 address: Some("alex.urban@example.com".into()),
-                groups: vec!["staff".into(), "finance".into()]
+                groups: vec!["staff".into(), "finance".into()],
+                account: None,
             }
         );
+        // the account is where the operator says it is
+        let named = Json::object([("sub", "7c1f".into()), ("account", " CORP\\alex.urban ".into())]);
+        assert_eq!(Person::read(&named, "groups", "account").unwrap().account.as_deref(), Some("CORP\\alex.urban"));
         // the groups are where the operator says they are, and nowhere else
-        assert_eq!(Person::read(&says("7c1f"), "roles").unwrap().groups, Vec::<String>::new());
+        assert_eq!(Person::read(&says("7c1f"), "roles", "preferred_username").unwrap().groups, Vec::<String>::new());
         // a name falls back to what else names the person
         let unnamed = Json::object([("sub", "7c1f".into()), ("preferred_username", "alex.urban".into())]);
-        assert_eq!(Person::read(&unnamed, "groups").unwrap().name, "alex.urban");
-        assert_eq!(Person::read(&Json::object([("sub", "7c1f".into()), ("name", " ".into())]), "groups").unwrap().name, "7c1f");
-        assert_eq!(Person::read(&Json::object([("name", "Nobody".into())]), "groups"), None);
+        assert_eq!(Person::read(&unnamed, "groups", "preferred_username").unwrap().name, "alex.urban");
+        assert_eq!(
+            Person::read(&Json::object([("sub", "7c1f".into()), ("name", " ".into())]), "groups", "preferred_username").unwrap().name,
+            "7c1f"
+        );
+        assert_eq!(Person::read(&Json::object([("name", "Nobody".into())]), "groups", "preferred_username"), None);
     }
 
     #[test]
     fn initials_are_of_the_first_and_the_last_word() {
-        let named = |name: &str| Person { subject: "s".into(), name: name.into(), address: None, groups: Vec::new() }.initials();
+        let named =
+            |name: &str| Person { subject: "s".into(), name: name.into(), address: None, groups: Vec::new(), account: None }.initials();
         assert_eq!(named("Alex Urban"), "AU");
         assert_eq!(named("alex.urban@example.com"), "AC");
         assert_eq!(named("Zoë van der Berg"), "ZB");
@@ -418,7 +430,7 @@ mod tests {
     #[test]
     fn a_sign_in_is_held_renewed_and_ended() {
         let sign_ins = SignIns::new();
-        let person = Person::read(&says("7c1f"), "groups").unwrap();
+        let person = Person::read(&says("7c1f"), "groups", "preferred_username").unwrap();
         let name = sign_ins.hold(person.clone(), &signed(Some("r1"), 300), 1_000);
         assert_eq!(sign_ins.who(&name, 1_100), Some((person.clone(), false)));
         assert_eq!(sign_ins.who("another name", 1_100), None);
@@ -439,7 +451,7 @@ mod tests {
         sign_ins.renewed(
             &name,
             &Signed { says: Some(said), renewal: Some(Secret::new("r2")), good_for: 300, token: None },
-            "groups",
+            ("groups", "preferred_username"),
             1_250,
         );
         assert!(sign_ins.due(1_300).is_empty());
@@ -447,7 +459,7 @@ mod tests {
         assert_eq!(sign_ins.due(1_500)[0].1.expose(), "r2");
 
         // a renewal that says nothing of the person keeps who they are
-        sign_ins.renewed(&name, &signed(None, 300), "groups", 1_500);
+        sign_ins.renewed(&name, &signed(None, 300), ("groups", "preferred_username"), 1_500);
         assert_eq!(sign_ins.who(&name, 1_600).unwrap().0.groups, ["staff"]);
         assert_eq!(sign_ins.due(1_750)[0].1.expose(), "r2", "and what it was renewed with");
 
@@ -461,7 +473,7 @@ mod tests {
     #[test]
     fn a_sign_in_runs_out_when_it_is_refused_or_can_be_renewed_no_longer() {
         let sign_ins = SignIns::new();
-        let person = Person::read(&says("7c1f"), "groups").unwrap();
+        let person = Person::read(&says("7c1f"), "groups", "preferred_username").unwrap();
 
         // refused by the service: run out at once, and never due again
         let refused = sign_ins.hold(person.clone(), &signed(Some("r1"), 300), 1_000);
@@ -485,7 +497,7 @@ mod tests {
         // the service answers again in time: as good as before
         let late = sign_ins.hold(person.clone(), &signed(Some("r1"), 300), 1_000);
         sign_ins.unanswered(&late, 1_250);
-        sign_ins.renewed(&late, &signed(Some("r2"), 300), "groups", 1_320);
+        sign_ins.renewed(&late, &signed(Some("r2"), 300), ("groups", "preferred_username"), 1_320);
         assert!(!sign_ins.who(&late, 1_600).unwrap().1);
 
         // renewed as somebody else: that is no renewal
@@ -493,7 +505,7 @@ mod tests {
         sign_ins.renewed(
             &other,
             &Signed { says: Some(says("another")), renewal: Some(Secret::new("r2")), good_for: 300, token: None },
-            "groups",
+            ("groups", "preferred_username"),
             1_250,
         );
         assert_eq!(sign_ins.who(&other, 1_251), Some((person, true)));
@@ -502,10 +514,10 @@ mod tests {
     #[test]
     fn a_sign_in_that_ran_out_is_good_again_for_the_same_person_alone() {
         let sign_ins = SignIns::new();
-        let person = Person::read(&says("7c1f"), "groups").unwrap();
+        let person = Person::read(&says("7c1f"), "groups", "preferred_username").unwrap();
         let name = sign_ins.hold(person.clone(), &signed(Some("r1"), 300), 1_000);
         sign_ins.refused(&name);
-        let another = Person::read(&says("another"), "groups").unwrap();
+        let another = Person::read(&says("another"), "groups", "preferred_username").unwrap();
         assert!(!sign_ins.again(&name, another, &signed(Some("r9"), 300), 2_000));
         assert!(sign_ins.who(&name, 2_000).unwrap().1);
         assert!(sign_ins.again(&name, person.clone(), &signed(Some("r2"), 300), 2_000));
@@ -517,7 +529,7 @@ mod tests {
     #[test]
     fn a_sign_in_no_browser_can_name_any_more_is_forgotten() {
         let sign_ins = SignIns::new();
-        let person = Person::read(&says("7c1f"), "groups").unwrap();
+        let person = Person::read(&says("7c1f"), "groups", "preferred_username").unwrap();
         let old = sign_ins.hold(person.clone(), &signed(Some("r1"), 300), 1_000);
         let again = sign_ins.hold(person.clone(), &signed(Some("r2"), 300), 1_000);
         let ran_out = sign_ins.hold(person.clone(), &signed(None, 300), 1_000);

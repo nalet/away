@@ -16,3 +16,4 @@ adr,components,capabilities,note
 0015,server ; database,keep-favourites ; see-last-used ; record-connections ; record-changes,
 0016,session-view ; gateway ; picture ; wire ; rdp,show-whole-pictures ; machine-made-pictures ; leave-out-effects ; play-video-smoothly,
 0017,web ; server ; issuer ; gateway ; database ; cluster-secrets ; chart,keep-secret ; use-kept-secret ; protect-secrets ; set-sign-in-way,
+0018,server ; smb ; machines ; farm-feed ; web ; rdp ; chart,keep-while-away ; see-open-sessions,

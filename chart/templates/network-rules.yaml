@@ -170,7 +170,8 @@ spec:
 {{- if .Values.farms.account }}
 ---
 # the server asks each farm's web access what the farm publishes: it finds it by its
-# name, and reaches its port alone
+# name, and reaches its port alone. And it asks the machines that serve a farm which
+# sessions are open on them, on their port for SMB alone
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -194,6 +195,18 @@ spec:
         {{- end }}
       ports:
         - port: {{ .Values.networkRules.farmsPort }}
+          protocol: TCP
+    - to:
+        {{- with .Values.networkRules.machinesAt }}
+        {{- toYaml . | nindent 8 }}
+        {{- else }}
+        - ipBlock:
+            cidr: 0.0.0.0/0
+        - ipBlock:
+            cidr: ::/0
+        {{- end }}
+      ports:
+        - port: {{ .Values.networkRules.sessionsPort }}
           protocol: TCP
     - to:
         - namespaceSelector: {}

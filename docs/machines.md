@@ -173,6 +173,15 @@ publishes.
 - **What a farm publishes shows where the farm is written**: after the
   machines that are written before it in the files' order, and before those
   after it.
+- **What a person left running on the farm is on home**, first, and on the
+  page of the sessions. Away asks the machines of `served-by` which sessions
+  are open on them, and shows each person their own: a session of programs as
+  Apps, and one of a desktop as Desktop, with the farm's name, since when it
+  was left or that it is open on another device, and the programs that run in
+  it. A click picks it up as it was left, and starts no program. A farm that
+  names no machines shows nothing left running, and a machine that doesn't
+  answer shows nothing of its own; the server writes a line:
+  `a machine of a farm did not say what is open on it`.
 
 Away reads the feeds as an account of its own, which the installation names
 ([installing Away](./install.md#the-farms-feeds)). A farm shows that account
@@ -182,7 +191,9 @@ what it would show it in a browser, so:
 - what the account sees is what Away offers, to the people its rules name.
   Whom the farm lets open a program stays the farm's to say;
 - the account signs in at the farm's web access, with NTLM inside the secured
-  connection, and nowhere else. Away opens nothing with it.
+  connection, and over the network on the machines of `served-by`, to ask
+  which sessions are open on them. Away opens nothing with it, and starts or
+  changes nothing on a machine.
 
 Without the account, a farm in the files shows nothing, and the administration
 says so. A web access that sends its readers to another address to sign in is

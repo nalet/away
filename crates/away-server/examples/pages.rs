@@ -186,6 +186,7 @@ async fn main() -> std::io::Result<()> {
             },
             authorities: None,
             groups_entry: "groups".to_string(),
+            account_entry: "preferred_username".to_string(),
             administrators: vec!["away-admins".to_string()],
             record_readers: vec!["auditors".to_string()],
             looks_every: Duration::from_secs(5),

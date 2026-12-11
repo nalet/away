@@ -209,6 +209,10 @@ networkRules:
   # farms.account is set.
   farmsAt: []
   farmsPort: 443
+  # The port on which the server asks the machines that serve a farm which sessions are
+  # open on them, SMB's, at the machines of machinesAt. It is used once farms.account is
+  # set, and is closed by the machines' own firewall where they don't let it be asked.
+  sessionsPort: 445
   # Where the machines are, as the peers of a NetworkPolicy, and the ports their
   # desktops are opened on: 3389 over RDP and 5900 over VNC. Empty takes any address:
   # the gateway reaches those ports and nothing else. A machine whose file names another

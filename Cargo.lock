@@ -149,6 +149,7 @@ dependencies = [
  "away-rdp",
  "away-secret",
  "away-server",
+ "away-smb",
  "getrandom 0.4.3",
  "hyper",
  "rustls",

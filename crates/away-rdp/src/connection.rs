@@ -532,9 +532,12 @@ impl Connection {
                 let mut says = vec![rail::ready(), rail::client(), rail::work_area(width, height)];
                 says.push(rail::keyboard(self.client.layout));
                 // the program is asked for once: a machine that says again that it is ready
-                // has it running already
+                // has it running already. Where none is named, none is started: the
+                // machine gives back the windows of the session it holds
                 if let (Some(program), false) = (&self.client.program, self.programs_ready) {
-                    says.push(rail::start(program)?);
+                    if !program.run.is_empty() {
+                        says.push(rail::start(program)?);
+                    }
                 }
                 self.programs_ready = true;
                 (says.iter().flat_map(|message| self.about_programs(message)).collect(), vec![Happened::AskedForTheProgram])
@@ -1124,6 +1127,20 @@ mod tests {
             after.into_iter().flat_map(|happened| if let Happened::Windows(changes) = happened { changes } else { Vec::new() }).collect();
         assert_eq!(changes, [Change::InFront(WINDOW), Change::Order(vec![WINDOW]), Change::Gone(WINDOW)]);
         assert_eq!(machine.seen().about_programs[5..], [Asked::Activate(WINDOW, true), Asked::Command(WINDOW, Command::Close)]);
+    }
+
+    #[test]
+    fn a_connection_for_programs_that_names_none_asks_the_machine_to_start_none() {
+        // the programs a person left running are picked up so: the machine is told that the
+        // connection is for programs, and asked to start none. One that holds the person's
+        // session gives back its windows as they were left
+        let (happened, _, machine) = run(Some(""), Desktop::new(picture()).that_publishes(&["||ledger"]));
+        let happened = happened.expect("the connection opens");
+        assert!(happened.contains(&Happened::AskedForTheProgram));
+        assert!(!happened.contains(&Happened::Started));
+        let seen = machine.seen();
+        assert!(seen.for_a_program);
+        assert_eq!(seen.about_programs, [Asked::Ready, Asked::Client(0x200), Asked::WorkArea(200, 120), Asked::Keyboard(0x0409)]);
     }
 
     #[test]

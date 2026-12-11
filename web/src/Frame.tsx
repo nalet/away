@@ -102,7 +102,7 @@ export function Frame({ who, path, go, signOut, signInAgain }: FrameProps) {
         {view === 'home' && <Opens which="home" go={go} contact={who.contact} key="home" />}
         {view === 'programs' && <Opens which="programs" go={go} contact={who.contact} key="programs" />}
         {view === 'machines' && (machine ? <MachinePage name={machine} go={go} key={machine} /> : <Opens which="machines" go={go} contact={who.contact} key="machines" />)}
-        {view === 'sessions' && <Sessions />}
+        {view === 'sessions' && <Sessions go={go} />}
         {view === 'administration' && (administers ? <Administration path={path} go={go} /> : <Nowhere go={go} />)}
         {view === 'settings' && (path === ABOUT ? <About who={who} go={go} /> : <SettingsPage who={who} go={go} />)}
         {view === null && <Nowhere go={go} />}

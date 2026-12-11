@@ -106,6 +106,16 @@ export const texts = {
   },
   sessions: {
     title: 'no sessions are open',
+    why: 'What you leave running on the machines of a farm shows here and on home, until you sign out of it.',
+  },
+  // what a person left running on the machines of a farm, picked up where it was left
+  leftRunning: {
+    title: 'left running',
+    apps: 'Apps',
+    desktop: 'Desktop',
+    on: (machine: string) => `left running on ${machine}`,
+    leftAt: (when: string) => `left at ${when}`,
+    inUse: 'open on another device',
   },
   // a session with a machine: the steps of the connection, what the machine asks, and how it ends
   session: {

@@ -166,7 +166,13 @@ mod tests {
     fn asked(at: u64) -> Asked {
         Asked {
             session: "5e55".to_string(),
-            person: Person { subject: "7c1f".to_string(), name: "Alex Urban".to_string(), address: None, groups: Vec::new() },
+            person: Person {
+                subject: "7c1f".to_string(),
+                name: "Alex Urban".to_string(),
+                address: None,
+                groups: Vec::new(),
+                account: None,
+            },
             sign_in: "the browser's sign-in".to_string(),
             machine: "fin-app-02".to_string(),
             address: "fin-app-02.corp.example".to_string(),

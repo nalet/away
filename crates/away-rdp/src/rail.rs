@@ -35,7 +35,8 @@ const WRONG: Error = Error::NotRdp("a message about programs is not built as one
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Program {
     /// What to run: the name a program is published under, with `||` before it, or the
-    /// path of a program on the machine.
+    /// path of a program on the machine. Nothing, to start none: a machine then gives
+    /// back the programs of the person's session it holds, as they were left.
     pub run: String,
     /// What the program is given as it starts: a file to open, or nothing.
     pub arguments: String,
