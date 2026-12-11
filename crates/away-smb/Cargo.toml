@@ -1,0 +1,21 @@
+[package]
+name = "away-smb"
+description = "Away's own code for asking a Windows machine which sessions are open on it, over SMB 2: it takes bytes and gives bytes and what happened, and opens no connection itself."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+away-rdp.workspace = true
+hmac.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+away-rdp = { workspace = true, features = ["stand-in"] }
+away-secret.workspace = true
+
+[lints]
+workspace = true

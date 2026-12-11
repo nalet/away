@@ -160,6 +160,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "away-smb"
+version = "0.1.0"
+dependencies = [
+ "away-rdp",
+ "away-secret",
+ "hmac",
+ "sha2",
+]
+
+[[package]]
 name = "away-try"
 version = "0.1.0"
 dependencies = [
@@ -167,6 +177,7 @@ dependencies = [
  "away-part",
  "away-rdp",
  "away-secret",
+ "away-smb",
  "away-vnc",
  "away-winauth",
  "getrandom 0.4.3",

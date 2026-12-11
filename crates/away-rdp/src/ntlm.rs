@@ -316,6 +316,7 @@ pub fn authenticate(
 
 /// What signs and seals the messages after the proof, in both directions.
 pub struct Session {
+    key: [u8; 16],
     to_machine: Rc4,
     from_machine: Rc4,
     signs: [u8; 16],
@@ -327,9 +328,10 @@ pub struct Session {
 impl Session {
     /// The machine's side of a session: what the client seals it opens, and the reverse.
     #[cfg(any(test, feature = "stand-in"))]
-    pub(crate) fn as_the_machine(key: &[u8; 16]) -> Session {
+    pub fn as_the_machine(key: &[u8; 16]) -> Session {
         let client = Session::new(key);
         Session {
+            key: client.key,
             to_machine: client.from_machine,
             from_machine: client.to_machine,
             signs: client.machine_signs,
@@ -337,6 +339,13 @@ impl Session {
             sent: 0,
             received: 0,
         }
+    }
+
+    /// The client's side of a session with this key. For tests, here and in whatever
+    /// stands in for a machine.
+    #[cfg(any(test, feature = "stand-in"))]
+    pub fn as_the_client(key: &[u8; 16]) -> Session {
+        Session::new(key)
     }
 
     /// The keys of both directions, made from the one key both sides share.
@@ -349,6 +358,7 @@ impl Session {
             hash.finalize().into()
         };
         Session {
+            key: *key,
             to_machine: Rc4::new_from_slice(&made("session key to client-to-server sealing key magic constant"))
                 .expect("a key of 16 bytes"),
             from_machine: Rc4::new_from_slice(&made("session key to server-to-client sealing key magic constant"))
@@ -374,6 +384,57 @@ impl Session {
         out.extend_from_slice(&sealed);
         self.sent += 1;
         out
+    }
+
+    /// The key both sides share, which a protocol that carries the sign-in signs its own
+    /// messages with: SMB 2 does.
+    pub fn key(&self) -> [u8; 16] {
+        self.key
+    }
+
+    /// The signature of a message for the machine, which travels beside it unsealed.
+    pub fn signature(&mut self, message: &[u8]) -> [u8; 16] {
+        let mut check = [0u8; 8];
+        check.copy_from_slice(&hmac(&self.signs, &[&self.sent.to_le_bytes(), message])[..8]);
+        self.to_machine.apply_keystream(&mut check);
+        self.signed(check)
+    }
+
+    /// Seals part of a message for the machine, in place, and gives the signature over
+    /// all of it as it was before: how a remote call is sealed, whose head stays readable.
+    pub fn seal_within(&mut self, message: &mut [u8], part: std::ops::Range<usize>) -> [u8; 16] {
+        let mut check = [0u8; 8];
+        check.copy_from_slice(&hmac(&self.signs, &[&self.sent.to_le_bytes(), message])[..8]);
+        self.to_machine.apply_keystream(&mut message[part]);
+        self.to_machine.apply_keystream(&mut check);
+        self.signed(check)
+    }
+
+    /// Opens part of a message the machine sealed, in place, and refuses it where the
+    /// signature over all of it is not the machine's or the message is not the next.
+    pub fn open_within(&mut self, message: &mut [u8], part: std::ops::Range<usize>, signature: &[u8]) -> Result<(), Error> {
+        const WRONG: Error = Error::SignIn("a sealed message is not signed by the machine that was challenged");
+        let [1, 0, 0, 0, check @ .., c0, c1, c2, c3] = signature else { return Err(WRONG) };
+        if u32::from_le_bytes([*c0, *c1, *c2, *c3]) != self.received {
+            return Err(WRONG);
+        }
+        self.from_machine.apply_keystream(&mut message[part]);
+        let mut check: [u8; 8] = check.try_into().map_err(|_| WRONG)?;
+        self.from_machine.apply_keystream(&mut check);
+        if check != hmac(&self.machine_signs, &[&self.received.to_le_bytes(), message])[..8] {
+            return Err(WRONG);
+        }
+        self.received += 1;
+        Ok(())
+    }
+
+    fn signed(&mut self, check: [u8; 8]) -> [u8; 16] {
+        let mut signature = [0u8; 16];
+        signature[..4].copy_from_slice(&1u32.to_le_bytes());
+        signature[4..12].copy_from_slice(&check);
+        signature[12..].copy_from_slice(&self.sent.to_le_bytes());
+        self.sent += 1;
+        signature
     }
 
     /// Opens a message the machine sealed, and refuses one whose signature is not the

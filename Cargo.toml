@@ -9,6 +9,7 @@ members = [
     "crates/away-issuer",
     "crates/away-secret",
     "crates/away-rdp",
+    "crates/away-smb",
     "crates/away-vnc",
     "crates/away-winauth",
     "crates/away-wire",
@@ -59,6 +60,7 @@ away-server = { path = "crates/away-server" }
 away-gateway = { path = "crates/away-gateway" }
 away-issuer = { path = "crates/away-issuer" }
 away-rdp = { path = "crates/away-rdp" }
+away-smb = { path = "crates/away-smb" }
 away-vnc = { path = "crates/away-vnc" }
 away-winauth = { path = "crates/away-winauth" }
 away-wire = { path = "crates/away-wire" }

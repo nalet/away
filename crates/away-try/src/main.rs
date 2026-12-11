@@ -14,6 +14,7 @@
 mod certificate;
 mod extensions;
 mod kerberos;
+mod sessions;
 mod vnc;
 
 use std::io::{Read, Write};
@@ -185,7 +186,7 @@ fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     if let [word] = words.as_slice() {
         if matches!(word.as_str(), "help" | "--help" | "-h") {
-            print!("{USAGE}\n{}\n{}\n{}", vnc::USAGE, kerberos::USAGE, certificate::USAGE);
+            print!("{USAGE}\n{}\n{}\n{}\n{}", vnc::USAGE, kerberos::USAGE, certificate::USAGE, sessions::USAGE);
             return ExitCode::SUCCESS;
         }
     }
@@ -199,6 +200,20 @@ fn main() -> ExitCode {
             }
             None => {
                 eprint!("{}", certificate::USAGE);
+                ExitCode::from(2)
+            }
+        };
+    }
+    // a Windows machine is asked which sessions are open on it
+    if words.first().is_some_and(|kind| kind == "sessions") {
+        return match sessions::run(&words[1..]) {
+            Some(Ok(())) => ExitCode::SUCCESS,
+            Some(Err(why)) => {
+                println!("   {why}");
+                ExitCode::FAILURE
+            }
+            None => {
+                eprint!("{}", sessions::USAGE);
                 ExitCode::from(2)
             }
         };
@@ -232,7 +247,7 @@ fn main() -> ExitCode {
         };
     }
     let Some(asked) = asked(&words) else {
-        eprint!("{USAGE}\n{}\n{}\n{}", vnc::USAGE, kerberos::USAGE, certificate::USAGE);
+        eprint!("{USAGE}\n{}\n{}\n{}\n{}", vnc::USAGE, kerberos::USAGE, certificate::USAGE, sessions::USAGE);
         return ExitCode::from(2);
     };
     let tried = tried(&asked);
