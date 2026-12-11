@@ -116,6 +116,16 @@ pub enum Change {
         /// The icon, among those of its window.
         icon: u32,
     },
+    /// The machine shows a desktop of which it says nothing, as the one on which Windows
+    /// asks whether a program may change the machine: what it said of the windows and of
+    /// the tray is no longer so (MS-RDPERP 3.2.5.1.8).
+    NotWatched,
+    /// The machine says again what is on the desktop. Where it begins anew, what it said
+    /// before is no longer so, and it says all of it again.
+    Watched {
+        /// Whether it begins anew.
+        anew: bool,
+    },
 }
 
 /// What the machine says of one icon of the tray: the icon, and of it only what changed.
@@ -147,6 +157,12 @@ const NEW: u32 = 0x1000_0000;
 const GONE: u32 = 0x2000_0000;
 const ITS_ICON: u32 = 0x4000_0000;
 const ITS_KEPT_ICON: u32 = 0x8000_0000;
+/// Of the desktop: the machine doesn't watch it, and says nothing of its windows.
+const NOT_WATCHED: u32 = 0x0000_0001;
+/// Of the desktop: the machine watches it, and says what is on it.
+const WATCHED: u32 = 0x0000_0002;
+/// Of the desktop: the machine says all that is on it again, from the start.
+const BEGINS_ANEW: u32 = 0x0000_0008;
 /// Of a window's icon: the large one, which a taskbar shows.
 const LARGE: u32 = 0x0000_2000;
 /// The largest icon Away takes, each way: Windows draws them at 256 at most.
@@ -209,8 +225,12 @@ pub fn read(count: u16, mut orders: &[u8]) -> Result<Vec<Change>, Error> {
         let has = reader.number32()?;
         if has & OF_THE_DESKTOP != 0 {
             // a desktop that is not watched says nothing of windows
-            if has & 0x01 != 0 {
+            if has & NOT_WATCHED != 0 {
+                changes.push(Change::NotWatched);
                 continue;
+            }
+            if has & WATCHED != 0 {
+                changes.push(Change::Watched { anew: has & BEGINS_ANEW != 0 });
             }
             if has & 0x20 != 0 {
                 changes.push(Change::InFront(reader.number32()?));
@@ -457,6 +477,23 @@ pub mod stand_in {
         holds.push(windows.len() as u8);
         holds.extend(windows.iter().flat_map(|window| window.to_le_bytes()));
         order(OF_THE_DESKTOP | 0x20 | 0x10, &holds)
+    }
+
+    /// The machine shows a desktop it doesn't watch, as Windows does while it asks
+    /// whether a program may change the machine.
+    pub fn not_watched() -> Vec<u8> {
+        order(OF_THE_DESKTOP | NOT_WATCHED, &[])
+    }
+
+    /// The machine watches the desktop again and says all that is on it from the start;
+    /// what it says follows.
+    pub fn watched_anew() -> Vec<u8> {
+        order(OF_THE_DESKTOP | WATCHED | BEGINS_ANEW, &[])
+    }
+
+    /// The machine said all that is on the desktop.
+    pub fn said_all() -> Vec<u8> {
+        order(OF_THE_DESKTOP | 0x04, &[])
     }
 
     /// The icon of a window, the large one or the small one, kept by the client where it
@@ -719,15 +756,38 @@ mod tests {
         // an instruction to draw, which Away never asks for
         let other = [&window[..], &[0x01, 0x02, 0x03]].concat();
         assert_eq!(read(2, &other).unwrap().len(), 1);
-        // a desktop that is not watched says nothing
-        let mut unwatched = vec![0x2e, 7, 0];
-        unwatched.extend((OF_THE_DESKTOP | 0x01).to_le_bytes());
-        assert_eq!(read(1, &unwatched), Ok(Vec::new()));
+        // a desktop that is not watched says nothing more, whatever else its word holds
+        let mut unwatched = vec![0x2e, 7 + 4, 0];
+        unwatched.extend((OF_THE_DESKTOP | 0x01 | 0x20).to_le_bytes());
+        unwatched.extend(5u32.to_le_bytes());
+        assert_eq!(read(1, &unwatched), Ok(vec![Change::NotWatched]));
         // a length that is more than what is there, and one that is less than a word has
         let mut long = window.clone();
         long[1] += 1;
         assert_eq!(read(1, &long), Err(WRONG));
         assert_eq!(read(1, &[0x2e, 6, 0, 0, 0, 0]), Err(WRONG));
         assert_eq!(read(1, &[]), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn a_desktop_the_machine_stops_watching_and_watches_again_is_said() {
+        // as MS-RDPERP 4.1.1.6 shows the word
+        assert_eq!(stand_in::not_watched(), [0x2e, 0x07, 0x00, 0x01, 0x00, 0x00, 0x04]);
+        let switch = [
+            stand_in::not_watched(),
+            stand_in::watched_anew(),
+            stand_in::window(1, true, "A", (0, 0), (10, 10)),
+            stand_in::in_front(1, &[1]),
+            stand_in::said_all(),
+        ]
+        .concat();
+        let changes = read(5, &switch).unwrap();
+        assert_eq!(changes[..2], [Change::NotWatched, Change::Watched { anew: true }]);
+        assert!(matches!(changes[2], Change::Window(Window { id: 1, .. })));
+        assert_eq!(changes[3..], [Change::InFront(1), Change::Order(vec![1])]);
+        // a desktop that is watched without beginning anew
+        let mut watched = vec![0x2e, 7, 0];
+        watched.extend((OF_THE_DESKTOP | 0x02).to_le_bytes());
+        assert_eq!(read(1, &watched), Ok(vec![Change::Watched { anew: false }]));
     }
 }

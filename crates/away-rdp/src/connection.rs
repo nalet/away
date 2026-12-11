@@ -344,7 +344,7 @@ impl Connection {
                 order.retain(|id| !hidden.contains(id));
                 true
             }
-            Change::Tray(_) | Change::TrayGone { .. } => true,
+            Change::Tray(_) | Change::TrayGone { .. } | Change::NotWatched | Change::Watched { .. } => true,
         });
         windows.extend(put_away.into_iter().map(Change::Gone));
         self.hidden.retain(|id| !closed.contains(id));

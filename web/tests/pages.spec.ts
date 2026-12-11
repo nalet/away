@@ -1726,6 +1726,21 @@ test.describe('a session', () => {
     await expect(tray).toHaveCount(0);
     await expect(screen).toBeFocused();
 
+    // a program that brings itself up to date closes its windows, and the machine asks on a
+    // desktop of its own whether it may be changed: all of the picture shows and takes the
+    // pointer, and the session waits for the person's answer
+    const shares = () => part.evaluate((rect) => ['x', 'y', 'width', 'height'].map((name) => Number(rect.getAttribute(name)).toFixed(3)));
+    await page.keyboard.press('u');
+    await expect(windows).toHaveCount(0);
+    await expect.poll(shares).toEqual(['0.000', '0.000', '1.000', '1.000']);
+    await expect.poll(() => pixel(page, 5, 5)).not.toEqual([0, 0, 0]);
+    expect(await hit(5, 5)).toBe(true);
+    // the person says yes: the program opens again, and only its window shows
+    await page.keyboard.press('y');
+    await expect(windows).toHaveCount(1);
+    await expect.poll(shares).toEqual(['0.100', '0.083', '0.800', '0.833']);
+    expect(await hit(5, 5)).toBe(false);
+
     // the windows have the window's room: a window of another size is a desktop of that size, beside the rail
     await page.setViewportSize({ width: 1000, height: 700 });
     await expect.poll(() => screen.evaluate((canvas: HTMLCanvasElement) => [canvas.width, canvas.height]), { timeout: 10000 }).toEqual([944, 700]);
@@ -2370,6 +2385,7 @@ test("the session's messages are written and read as the examples say that the g
     { x: 7, y: 8, png: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) },
     { pointer: 'usual' },
     { pointer: 'none' },
+    { windows: [], in_front: null, whole: true },
   ]);
   expect([
     readSaid('no JSON'),

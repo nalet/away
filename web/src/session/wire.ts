@@ -12,7 +12,9 @@ export type Said =
   | { drawn: number }
   | { failed: { step: Step; why: string; details: string } }
   | { ended: string }
-  | { windows: WindowOf[]; in_front: number | null }
+  // the windows of the programs; where the machine shows a desktop it says nothing of, as
+  // the one on which Windows asks whether a program may change it, the whole picture shows
+  | { windows: WindowOf[]; in_front: number | null; whole?: true }
   | { clipboard: { to: boolean; from: boolean; pictures?: boolean } }
   | { copied: string }
   // the formatting of the text that was copied on the machine, written as a page of the web is

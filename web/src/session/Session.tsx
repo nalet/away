@@ -67,6 +67,9 @@ function useSession(machine: string, program: string | null, method?: string) {
   // the windows of the programs, from the front one back
   const [windows, setWindows] = useState<WindowOf[]>([]);
   const [inFront, setInFront] = useState<number | null>(null);
+  // whether the machine shows a desktop it says nothing of, as the one on which Windows
+  // asks whether a program may change it: all of the picture shows then
+  const [allShows, setAllShows] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // which ways the clipboard passes, and the text that was last copied on the machine
   const [passes, setPasses] = useState<Passes | null>(null);
@@ -157,6 +160,7 @@ function useSession(machine: string, program: string | null, method?: string) {
     window.addEventListener('resize', showThePointer);
     setState({ is: 'opening', step: null, asks: null });
     setWindows([]);
+    setAllShows(false);
     setPasses(null);
     setCopied(null);
     given.current = [];
@@ -331,6 +335,7 @@ function useSession(machine: string, program: string | null, method?: string) {
         } else if ('windows' in said) {
           setWindows(said.windows);
           setInFront(said.in_front);
+          setAllShows(said.whole === true);
         }
         else if ('clipboard' in said) setPasses(said.clipboard);
         else if ('copied' in said) setCopied({ text: said.copied });
@@ -435,6 +440,7 @@ function useSession(machine: string, program: string | null, method?: string) {
     state,
     windows,
     inFront,
+    allShows,
     icons,
     tray,
     trayPictures,
@@ -501,7 +507,7 @@ export function Session({ showMachine, ...session }: SessionProps & { showMachin
 
 // The page of a session with a machine's desktop, or with one of its programs.
 function BrowserSession({ name, program, method, go, contact, machine }: SessionProps & { machine: Machine | null }) {
-  const { state, windows, inFront, icons, tray, trayPictures, layout, written, started, passes, copied, have, giveUp, gave, give, canvas, say, lost, tryNow, leave, again, waking, cameBack } = useSession(
+  const { state, windows, inFront, allShows, icons, tray, trayPictures, layout, written, started, passes, copied, have, giveUp, gave, give, canvas, say, lost, tryNow, leave, again, waking, cameBack } = useSession(
     name,
     program,
     method,
@@ -523,6 +529,7 @@ function BrowserSession({ name, program, method, go, contact, machine }: Session
         program={program}
         windows={windows}
         inFront={inFront}
+        allShows={allShows}
         icons={icons}
         tray={tray}
         trayPictures={trayPictures}
@@ -868,6 +875,7 @@ function Desktop({
   program,
   windows,
   inFront,
+  allShows,
   icons,
   tray,
   trayPictures,
@@ -895,6 +903,7 @@ function Desktop({
   program: string | null;
   windows: WindowOf[];
   inFront: number | null;
+  allShows: boolean;
   icons: Record<number, ImageBitmap>;
   tray: TrayOf[];
   trayPictures: Record<string, ImageBitmap>;
@@ -1445,8 +1454,10 @@ function Desktop({
       keysOf.current?.querySelector('button')?.focus();
     } else if (event.key === 'Tab') setKeys(false);
   };
-  // the parts of the windows that can be seen, as shares of the desktop's width and height
-  const parts = windows.flatMap((window) => window.seen.map((part) => ({ of: window.id, part })));
+  // the parts of the windows that can be seen, as shares of the desktop's width and height:
+  // all of it, while the machine shows a desktop it says nothing of
+  const all: [number, number, number, number] = [0, 0, canvas.width, canvas.height];
+  const parts = allShows ? [{ of: 0, part: all }] : windows.flatMap((window) => window.seen.map((part) => ({ of: window.id, part })));
   const shown = windows.filter((window) => window.listed);
   cameIn.current = [...cameIn.current.filter((id) => shown.some((window) => window.id === id)), ...shown.map((window) => window.id).filter((id) => !cameIn.current.includes(id))];
   const listed = cameIn.current.map((id) => shown.find((window) => window.id === id)).filter((window) => window !== undefined);

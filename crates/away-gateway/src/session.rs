@@ -45,6 +45,11 @@ const TILE: usize = 64;
 /// How long a program may be without a window of its own before its session is at its
 /// end: a window that opens in the place of one that closed comes within this.
 const CLOSED_FOR: Duration = Duration::from_secs(3);
+/// How long a program may be without a window of its own once the machine showed a
+/// desktop it says nothing of, as the one on which Windows asks whether a program may
+/// change the machine: a program that brings itself up to date closes, is changed, and
+/// opens again within this.
+const BACK_WITHIN: Duration = Duration::from_secs(180);
 /// How often the gateway pings the browser of a session, whatever the machine shows: a
 /// desktop that shows nothing new, such as a Mac whose display went to sleep, sends
 /// nothing, and what lies between the two closes a connection that is quiet for long.
@@ -745,6 +750,9 @@ where
     // place and no program the person asked for is still on its way
     let mut had_windows = false;
     let mut closed_since: Option<tokio::time::Instant> = None;
+    // how long that is: longer after the machine showed a desktop it says nothing of, until
+    // a window shows again
+    let mut closed_for = CLOSED_FOR;
     // when the browser is pinged next
     let mut ping_at = tokio::time::Instant::now() + PINGS_EVERY;
     // the pointer the browser was last told of: a machine says the same one again and again
@@ -773,13 +781,17 @@ where
         // where the windows of the programs are goes out before what is drawn in them, and
         // with them the icons that changed
         if let Some((windows, in_front)) = desktop.windows() {
-            if tell(browser, ToBrowser::Windows { windows: &windows, in_front }).await.is_err() {
+            // while the machine shows a desktop of its own, the person sees all of it and
+            // the session waits for them
+            let whole = desktop.not_watched();
+            if tell(browser, ToBrowser::Windows { windows: &windows, in_front, whole }).await.is_err() {
                 return Ended::BrowserGone;
             }
-            match desktop.windows_listed() {
-                0 if had_windows => closed_since = closed_since.or(Some(tokio::time::Instant::now())),
-                0 => {}
-                _ => (had_windows, closed_since) = (true, None),
+            match (whole, desktop.windows_listed()) {
+                (true, _) => (closed_since, closed_for) = (None, BACK_WITHIN),
+                (false, 0) if had_windows => closed_since = closed_since.or(Some(tokio::time::Instant::now())),
+                (false, 0) => {}
+                (false, _) => (had_windows, closed_since, closed_for) = (true, None, CLOSED_FOR),
             }
         }
         for (window, png) in desktop.icons() {
@@ -836,14 +848,14 @@ where
             if tell(browser, ToBrowser::Started { program: &program, started, details }).await.is_err() {
                 return Ended::BrowserGone;
             }
-            if !started && had_windows && desktop.windows_listed() == 0 {
+            if !started && had_windows && desktop.windows_listed() == 0 && !desktop.not_watched() {
                 closed_since = closed_since.or(Some(tokio::time::Instant::now()));
             }
         }
         let closing = closed_since.filter(|_| asked_for.is_empty());
         let closed = async {
             match closing {
-                Some(since) => tokio::time::sleep_until(since + CLOSED_FOR).await,
+                Some(since) => tokio::time::sleep_until(since + closed_for).await,
                 None => std::future::pending().await,
             }
         };

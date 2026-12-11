@@ -33,7 +33,7 @@ Getting a machine's desktop, one of its programs or its shell on the screen, and
 | Reach a shell that is only reachable through another machine | system | — | — | later | — | `jump-through` |
 | Open other kinds of target: Telnet, a serial console, a database, a web page | person | — | — | — | no | `open-other-kinds` |
 
-- *Open one program of a Windows machine, without its desktop*: a program the machine publishes for remote use.
+- *Open one program of a Windows machine, without its desktop*: a program the machine publishes for remote use; a screen of Windows' own, such as its question before a program changes the machine, shows whole.
 - *Switch between the programs open on a machine, each in a window of its own*: one sign-in on the machine holds them all.
 - *See a machine's open windows in a list beside them, and bring one to the front, also one made small*: programs bring no task bar of the machine's, so the list is how a window that was made small is reached.
 - *See how far a connection has come, and which step failed and why*: reaching the machine, checking who it is, signing in, the first picture.

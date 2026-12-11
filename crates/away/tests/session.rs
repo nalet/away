@@ -533,6 +533,8 @@ struct Session {
     pieces: Vec<Vec<u8>>,
     /// The shapes of the machine's pointer that arrived: each its point and its picture.
     pointers: Vec<(u16, u16, Vec<u8>)>,
+    /// The number of the last batch of rectangles the gateway said it sent.
+    drawn: u64,
 }
 
 impl Session {
@@ -561,6 +563,7 @@ impl Session {
             tray_pictures: Vec::new(),
             copied_pictures: Vec::new(),
             pointers: Vec::new(),
+            drawn: 0,
             pieces: Vec::new(),
         }
     }
@@ -582,6 +585,9 @@ impl Session {
             match message.ok()? {
                 Message::Text(text) => {
                     let says = Json::read(text.as_str()).expect("JSON");
+                    if let Some(drawn) = says.get("drawn").and_then(Json::count) {
+                        self.drawn = drawn;
+                    }
                     if let Some(tray) = says.get("tray") {
                         self.tray = Some(tray.clone());
                     }
@@ -1327,9 +1333,36 @@ async fn a_program_opens_in_a_window_of_its_own_and_closing_it_ends_the_session(
         .collect();
     assert_eq!(asked, ["||ledger", "||ledger", "||Payroll"]);
 
-    // the person closes the windows: they are gone, and with the last one the program's session ends
-    session.say(Json::object([("window", 65538u64.into()), ("does", "close".into())])).await;
-    session.say(Json::object([("window", 65537u64.into()), ("does", "close".into())])).await;
+    // the program brings itself up to date, as one installed for the whole machine does: its
+    // windows close, and the machine asks on a desktop of its own whether it may be changed.
+    // The person sees all of the picture, and the session waits for them
+    session.did(&[4, 0x16, 0, 1, 4, 0x16, 0, 0]).await;
+    loop {
+        let windows = session.until("windows").await;
+        if windows.get("whole").is_some() {
+            assert_eq!(windows.write(), r#"{"windows":[],"in_front":null,"whole":true}"#);
+            break;
+        }
+    }
+    // what was drawn before is seen, and so what the machine draws now comes
+    session.say(Json::object([("seen", session.drawn.into())])).await;
+    while session.pixel(5, 5) == [0, 0, 0] {
+        let drawn = session.until("drawn").await.get("drawn").and_then(Json::count).expect("a number");
+        session.say(Json::object([("seen", drawn.into())])).await;
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_secs(4), session.until("ended")).await.is_err(),
+        "the session waits while the machine asks"
+    );
+    // the person says yes: the program opens again, and only its window shows
+    session.did(&[4, 0x15, 0, 1, 4, 0x15, 0, 0]).await;
+    assert_eq!(
+        session.until("windows").await.write(),
+        r#"{"windows":[{"id":65539,"title":"ledger","shown":"as-it-is","listed":true,"seen":[[20,10,180,110]]}],"in_front":65539}"#
+    );
+
+    // the person closes the window: it is gone, and with the last one the program's session ends
+    session.say(Json::object([("window", 65539u64.into()), ("does", "close".into())])).await;
     loop {
         if session.until("windows").await.write() == r#"{"windows":[],"in_front":null}"# {
             break;

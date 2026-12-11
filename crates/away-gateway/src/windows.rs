@@ -53,6 +53,9 @@ pub struct Windows {
     /// Whether the tray changed since that was last asked, and whose pictures.
     tray_changed: bool,
     tray_pictures_changed: Vec<(u32, u32)>,
+    /// Whether the machine shows a desktop of which it says nothing, as the one on which
+    /// Windows asks whether a program may change the machine.
+    not_watched: bool,
 }
 
 impl Windows {
@@ -167,8 +170,37 @@ impl Windows {
                     self.tray_pictures_changed.retain(|key| *key != (window, icon));
                     self.tray_changed = true;
                 }
+                Change::NotWatched => {
+                    self.forget();
+                    self.not_watched = true;
+                }
+                Change::Watched { anew } => {
+                    if anew {
+                        self.forget();
+                    }
+                    self.not_watched = false;
+                }
             }
         }
+    }
+
+    /// Forgets the windows and the tray, which the machine says again: the icons it
+    /// said to keep stay kept.
+    fn forget(&mut self) {
+        self.known.clear();
+        self.order.clear();
+        self.in_front = None;
+        self.icons.clear();
+        self.icons_changed.clear();
+        self.tray_changed |= !self.tray.is_empty();
+        self.tray.clear();
+        self.tray_pictures_changed.clear();
+    }
+
+    /// Whether the machine shows a desktop of which it says nothing of windows: what the
+    /// person sees is then all of its picture.
+    pub fn not_watched(&self) -> bool {
+        self.not_watched
     }
 
     /// A window shows this icon, as its large one or its small one: the large one is
@@ -444,5 +476,44 @@ mod tests {
         ]);
         assert_eq!(windows.tray(), Some(vec![tip(9, 1, "Mail – 3 new")]));
         assert!(windows.tray_pictures().is_empty());
+    }
+
+    #[test]
+    fn a_desktop_the_machine_doesnt_watch_has_no_windows_until_it_says_them_again() {
+        use away_rdp::window::TrayIcon as InTray;
+        let icon = Icon { width: 16, height: 16, pixels: vec![3; 16 * 16 * 4] };
+        let mut windows = Windows::default();
+        windows.take(vec![
+            Change::Window(said(1, "Ledger", (0, 0), (10, 10))),
+            Change::Icon { id: 1, large: true, icon: icon.clone(), kept: Some((0, 1)) },
+            Change::InFront(1),
+            Change::Order(vec![1]),
+            Change::Tray(InTray { window: 1, icon: 1, tip: Some("Ledger".to_string()), ..InTray::default() }),
+        ]);
+        let _ = (windows.icons(), windows.tray(), windows.tray_pictures());
+        assert!(!windows.not_watched());
+
+        // Windows asks whether a program may change the machine: nothing is known of windows
+        windows.take(vec![Change::NotWatched]);
+        assert!(windows.not_watched());
+        assert_eq!((windows.told(), windows.listed()), ((Vec::new(), None), 0));
+        assert_eq!(windows.tray(), Some(Vec::new()));
+        assert!(windows.icons().is_empty());
+
+        // and then the machine says all of them again, beginning anew; an icon it kept stays kept
+        windows.take(vec![
+            Change::Watched { anew: true },
+            Change::Window(said(2, "Ledger", (0, 0), (10, 10))),
+            Change::KeptIcon { id: 2, large: true, kept: (0, 1) },
+        ]);
+        assert!(!windows.not_watched());
+        assert_eq!((windows.listed(), windows.icons().len()), (1, 1));
+        // beginning anew forgets what was said before; watching without it forgets nothing
+        windows.take(vec![Change::Watched { anew: false }]);
+        assert_eq!(windows.listed(), 1);
+        windows.take(vec![Change::Watched { anew: true }]);
+        assert_eq!(windows.listed(), 0);
+        // a tray that had nothing in it didn't change
+        assert_eq!(windows.tray(), None);
     }
 }

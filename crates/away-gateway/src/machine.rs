@@ -836,6 +836,12 @@ impl Desktop {
         self.windows.listed()
     }
 
+    /// Whether the machine shows a desktop of which it says nothing of windows, as the
+    /// one on which Windows asks whether a program may change the machine.
+    pub fn not_watched(&self) -> bool {
+        self.windows.not_watched()
+    }
+
     /// Tells the machine what the person does with a window as a whole.
     pub async fn window(&mut self, id: u32, does: Does) -> Result<(), Failure> {
         let told = match does {
@@ -1104,6 +1110,10 @@ impl Shown for Desktop {
 
     fn windows_listed(&self) -> usize {
         Desktop::windows_listed(self)
+    }
+
+    fn not_watched(&self) -> bool {
+        Desktop::not_watched(self)
     }
 
     fn icons(&mut self) -> Vec<(u32, Vec<u8>)> {

@@ -634,6 +634,10 @@ fn rdp(asked: &Asked, account: Option<Account>, on_the_card: Option<OnTheCard>) 
                                 Change::Gone(window) => println!("   A window is gone: number {window}."),
                                 Change::InFront(window) => println!("   In front is the window number {window}."),
                                 Change::Order(_) => {}
+                                Change::NotWatched => println!("   The machine shows a desktop it says nothing of."),
+                                Change::Watched { anew } => {
+                                    println!("   The machine says what is on the desktop{}.", if anew { ", all of it again" } else { "" })
+                                }
                                 Change::Icon { id, large, icon, kept } => {
                                     let which = if large { "large" } else { "small" };
                                     let kept = kept.map(|(cache, entry)| format!(", kept at {cache}.{entry}")).unwrap_or_default();

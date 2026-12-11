@@ -126,6 +126,10 @@ pub enum ToBrowser<'a> {
         windows: &'a [Window],
         /// The window in front, where one is.
         in_front: Option<u32>,
+        /// Whether the machine shows a desktop of which it says nothing of windows, as
+        /// the one on which Windows asks whether a program may change the machine: the
+        /// whole picture is then what the person sees and works in. Said only where so.
+        whole: bool,
     },
     /// The icon of a window of a program, as a PNG picture: the one it shows from now on.
     Icon {
@@ -384,7 +388,7 @@ impl ToBrowser<'_> {
                 };
                 object(Json::object([("started", said)]))
             }
-            ToBrowser::Windows { windows, in_front } => {
+            ToBrowser::Windows { windows, in_front, whole } => {
                 let window = |window: &Window| {
                     let part = |part: &[i32; 4]| Json::List(part.iter().map(|edge| Json::Number(f64::from(*edge))).collect());
                     Json::object([
@@ -395,10 +399,12 @@ impl ToBrowser<'_> {
                         ("seen", Json::List(window.seen.iter().map(part).collect())),
                     ])
                 };
-                object(Json::object([
-                    ("windows", Json::List(windows.iter().map(window).collect())),
-                    ("in_front", in_front.map_or(Json::Null, |window| u64::from(window).into())),
-                ]))
+                let windows = Json::List(windows.iter().map(window).collect());
+                let in_front = in_front.map_or(Json::Null, |window| u64::from(window).into());
+                object(match whole {
+                    true => Json::object([("windows", windows), ("in_front", in_front), ("whole", true.into())]),
+                    false => Json::object([("windows", windows), ("in_front", in_front)]),
+                })
             }
         }
     }
@@ -829,6 +835,7 @@ mod tests {
                     seen: vec![[20, 10, 180, 110]],
                 }],
                 in_front: Some(65537),
+                whole: false,
             }
             .write(),
             ToBrowser::Asks { again: false, instead: true, password_alone: false }.write(),
@@ -861,6 +868,7 @@ mod tests {
             ToBrowser::Pointer { x: 7, y: 8, png: &[0x89, 0x50, 0x4e, 0x47] }.write(),
             ToBrowser::PointerIs("usual").write(),
             ToBrowser::PointerIs("none").write(),
+            ToBrowser::Windows { windows: &[], in_front: None, whole: true }.write(),
         ];
         assert_eq!(written.len(), to_browser.len());
         for (written, example) in written.iter().zip(to_browser) {

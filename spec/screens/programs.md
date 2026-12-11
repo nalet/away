@@ -154,6 +154,11 @@ switched to.
 - Closing a program's last window closes the program. When no window is left,
   and no program asked for is on its way, the session ends by itself, and the
   machine's page shows.
+- While Windows shows a screen of its own, such as the one on which it asks
+  whether a program may change the machine, that whole screen shows and takes
+  the pointer and the keys, and the session doesn't end. A program that updates
+  itself closes for a while: after such a screen, its session waits three
+  minutes for a window before it ends by itself.
 - A session with programs is one session in the list of
   [chapter 9](./sessions.md), under the machine's name, with its programs named.
 
@@ -165,6 +170,7 @@ switched to.
 | The machine can't start a further program | the windows stay as they are, and the list says which one: “Payroll didn't start on fin-app-02.”, with the machine's reason behind “details” |
 | The machine has more programs than the window is high | the list of programs turns within the window; its head, a program that didn't start and “other machines” stay in view |
 | The last window was closed | the session ends, and the machine's page shows |
+| Windows asks whether a program may change the machine | the whole screen Windows shows for it, instead of the windows; the session waits for the answer, and then for the program's window |
 | The connection drops | as for a desktop, in the words of [chapter 6](./desktop.md), with “Your programs are still running on fin-app-02.” |
 
 ## 7.8 Words

@@ -29,7 +29,8 @@
     {"says": "the text that was copied on the machine has formatting: its first word is bold", "text": "{\"formatted\":\"<b>two</b>\\nlines\"}"},
     {"says": "the machine gives its pointer a shape of its own: its point seven pixels from the left and eight from the top", "bytes": "060007000889504e47"},
     {"says": "the machine gives its pointer the usual arrow", "text": "{\"pointer\":\"usual\"}"},
-    {"says": "the machine hides its pointer", "text": "{\"pointer\":\"none\"}"}
+    {"says": "the machine hides its pointer", "text": "{\"pointer\":\"none\"}"},
+    {"says": "the machine shows a desktop it says nothing of, as the one on which Windows asks whether a program may change it: no windows are known, and the whole picture shows", "text": "{\"windows\":[],\"in_front\":null,\"whole\":true}"}
   ],
   "from_browser": [
     {"says": "the session begins: its ticket, a window of 1280 by 800 on a screen with twice the dots each way (200), and a keyboard with the Swiss German layout (2055)", "text": "{\"ticket\":\"7f3a\",\"width\":1280,\"height\":800,\"layout\":2055,\"scale\":200}"},

@@ -35,6 +35,13 @@ const KEY_P: u8 = 0x19;
 const KEY_F: u8 = 0x21;
 /// The key H, by its place: with it the stand-in copies text with its formatting.
 const KEY_H: u8 = 0x23;
+/// The key U, by its place: with it the program in front brings itself up to date, as one
+/// installed for the whole machine does. Its windows close, and the machine asks, on a
+/// desktop of its own, whether the program may change it.
+const KEY_U: u8 = 0x16;
+/// The key Y, by its place: with it the person says yes to that, and the program, brought
+/// up to date, opens again.
+const KEY_Y: u8 = 0x15;
 /// The formatting the stand-in copies with its text when it was handed none: what it
 /// was last handed it copies as it is.
 pub const COPIED_FORMATTING: &str = "<b>copied</b> on the machine";
@@ -281,6 +288,10 @@ pub struct Desktop {
     opened: u32,
     /// Whether it floats a language bar over the programs' windows.
     floats_a_language_bar: bool,
+    /// The title of the program it opened last.
+    opened_last: String,
+    /// Whether it asks, on a desktop of its own, whether a program may change the machine.
+    asks: bool,
     /// Whether it said that it is ready for programs.
     ready_for_programs: bool,
     /// What the pointer is over: the right edge of its picture, where a desktop gives the
@@ -345,6 +356,8 @@ impl Desktop {
             windows: Vec::new(),
             opened: 0,
             floats_a_language_bar: false,
+            opened_last: String::new(),
+            asks: false,
             pointer_over: Over::Nothing,
             sent_the_arrows: false,
             sent_the_bar: false,
@@ -808,18 +821,17 @@ impl Desktop {
         let Some(message) = self.pieces.take(piece)? else { return Ok(Vec::new()) };
         let asked = rail::stand_in::read(&message)?;
         self.seen.about_programs.push(asked.clone());
-        let words = |orders: &[Vec<u8>]| short_frame(0x00, &[&(orders.len() as u16).to_le_bytes()[..], &orders.concat()].concat());
         Ok(match asked {
             Asked::Start(program) if self.publishes.contains(&program.run) => {
                 let mut send = on_the_programs_channel(&rail::stand_in::result(&program, 0));
                 // where the window is, its icon, and that it is in front, and then what is in
                 // it: a window opened later lies over the ones before
                 let title = program.run.trim_start_matches('|');
-                let (at, size) = ((WINDOW_AT.0 as i32, WINDOW_AT.1 as i32), (WINDOW_SIZE.0 as u16, WINDOW_SIZE.1 as u16));
                 let id = WINDOW + self.opened;
                 self.windows.insert(0, id);
+                self.opened_last = title.to_string();
                 let mut orders = vec![
-                    window::stand_in::window(id, true, title, at, size),
+                    window::stand_in::window(id, true, title, WINDOW_IS.0, WINDOW_IS.1),
                     window::stand_in::icon(id, true, Some((0, self.opened as u16)), &program_icon()),
                     window::stand_in::in_front(id, &self.windows),
                 ];
@@ -837,15 +849,8 @@ impl Desktop {
                     ));
                 }
                 self.opened += 1;
-                send.extend(words(&orders));
-                for top in (WINDOW_AT.1..WINDOW_AT.1 + WINDOW_SIZE.1).step_by(TILE) {
-                    for left in (WINDOW_AT.0..WINDOW_AT.0 + WINDOW_SIZE.0).step_by(TILE) {
-                        let (wide, high) = (TILE.min(WINDOW_AT.0 + WINDOW_SIZE.0 - left), TILE.min(WINDOW_AT.1 + WINDOW_SIZE.1 - top));
-                        let mut update = vec![1, 0, 1, 0];
-                        update.extend(self.rectangle(left, top, wide, high, left / TILE + top / TILE));
-                        send.extend(short_frame(0x01, &update));
-                    }
-                }
+                send.extend(about_windows(&orders));
+                send.extend(self.drawn(WINDOW_AT, WINDOW_SIZE));
                 send
             }
             // a program it doesn't publish is not among those it lets be started
@@ -854,14 +859,57 @@ impl Desktop {
             Asked::Activate(id, true) if self.windows.contains(&id) => {
                 self.windows.retain(|open| *open != id);
                 self.windows.insert(0, id);
-                words(&[window::stand_in::in_front(id, &self.windows)])
+                about_windows(&[window::stand_in::in_front(id, &self.windows)])
             }
             Asked::Command(id, rail::Command::Close) if self.windows.contains(&id) => {
                 self.windows.retain(|open| *open != id);
-                words(&[window::stand_in::gone(id)])
+                about_windows(&[window::stand_in::gone(id)])
             }
             _ => Vec::new(),
         })
+    }
+
+    /// What is drawn of this part of the picture, a square at a time.
+    fn drawn(&self, at: (usize, usize), size: (usize, usize)) -> Vec<u8> {
+        let mut send = Vec::new();
+        for top in (at.1..at.1 + size.1).step_by(TILE) {
+            for left in (at.0..at.0 + size.0).step_by(TILE) {
+                let (wide, high) = (TILE.min(at.0 + size.0 - left), TILE.min(at.1 + size.1 - top));
+                let mut update = vec![1, 0, 1, 0];
+                update.extend(self.rectangle(left, top, wide, high, left / TILE + top / TILE));
+                send.extend(short_frame(0x01, &update));
+            }
+        }
+        send
+    }
+
+    /// The program in front brings itself up to date: its windows close, and the machine
+    /// asks on a desktop of its own, which is all of its picture, whether it may be changed.
+    fn asks_to_change(&mut self) -> Vec<u8> {
+        self.asks = true;
+        let mut orders: Vec<Vec<u8>> = self.windows.drain(..).map(window::stand_in::gone).collect();
+        orders.push(window::stand_in::not_watched());
+        let mut send = about_windows(&orders);
+        send.extend(self.drawn((0, 0), (self.picture.width, self.picture.height)));
+        send
+    }
+
+    /// The person said yes: the machine says all of its windows again, from the start,
+    /// and the program opens again in a window of its own.
+    fn changed(&mut self) -> Vec<u8> {
+        self.asks = false;
+        let id = WINDOW + self.opened;
+        self.opened += 1;
+        self.windows.insert(0, id);
+        let mut send = about_windows(&[
+            window::stand_in::watched_anew(),
+            window::stand_in::window(id, true, &self.opened_last, WINDOW_IS.0, WINDOW_IS.1),
+            window::stand_in::icon(id, true, None, &program_icon()),
+            window::stand_in::in_front(id, &self.windows),
+            window::stand_in::said_all(),
+        ]);
+        send.extend(self.drawn(WINDOW_AT, WINDOW_SIZE));
+        send
     }
 
     /// What the client says about devices: the machine says what it can do and takes
@@ -982,6 +1030,14 @@ impl Desktop {
             // the key H copies text with its formatting
             if let (Input::Key { code: KEY_H, down: true, .. }, Some(on)) = (event, self.channel(clipboard::CHANNEL)) {
                 send.extend(on_a_channel(on, &clipboard::stand_in::holds_formatted(), true));
+            }
+            // the key U brings the program up to date, and the key Y says yes to its change
+            match event {
+                Input::Key { code: KEY_U, down: true, .. } if self.programs && !self.asks && !self.windows.is_empty() => {
+                    send.extend(self.asks_to_change())
+                }
+                Input::Key { code: KEY_Y, down: true, .. } if self.asks => send.extend(self.changed()),
+                _ => {}
             }
             // the key F copies files
             if let (Input::Key { code: KEY_F, down: true, .. }, Some(on)) = (event, self.channel(clipboard::CHANNEL)) {
@@ -1235,6 +1291,14 @@ fn on_a_channel(on: u16, message: &[u8], shows_its_heads: bool) -> Vec<u8> {
 }
 
 /// A frame of the short kind around one update, or one piece of one.
+/// Words on windows, in an update of their own.
+fn about_windows(orders: &[Vec<u8>]) -> Vec<u8> {
+    short_frame(0x00, &[&(orders.len() as u16).to_le_bytes()[..], &orders.concat()].concat())
+}
+
+/// Where a program's window is on the desktop, and how large it is, as the machine says it.
+const WINDOW_IS: ((i32, i32), (u16, u16)) = ((WINDOW_AT.0 as i32, WINDOW_AT.1 as i32), (WINDOW_SIZE.0 as u16, WINDOW_SIZE.1 as u16));
+
 fn short_frame(head: u8, update: &[u8]) -> Vec<u8> {
     let mut carried = vec![head];
     carried.extend((update.len() as u16).to_le_bytes());

@@ -136,6 +136,12 @@ pub(crate) trait Shown {
         0
     }
 
+    /// Whether the machine shows a desktop of which it says nothing of windows, as the
+    /// one on which Windows asks whether a program may change the machine.
+    fn not_watched(&self) -> bool {
+        false
+    }
+
     /// The icons of windows that changed since this was last asked, as PNG pictures.
     fn icons(&mut self) -> Vec<(u32, Vec<u8>)> {
         Vec::new()
