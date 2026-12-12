@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use away_part::json::Json;
 use away_rdp::ntlm::{Account, Fresh};
 use away_secret::Secret;
 use away_smb::sessions::{unix_seconds, Seen, State};
@@ -153,6 +154,20 @@ pub fn since(seen: &Seen) -> Option<u64> {
     if in_use(seen) { seen.connected } else { seen.disconnected.or(seen.connected) }.and_then(unix_seconds)
 }
 
+/// What a person is told of a session of theirs: the farm, the machine of Away's through
+/// which it is opened again, whether that picks up programs, whether it is in use, since
+/// when, and which of the programs the farm publishes run in it.
+pub fn for_a_person(seen: &Seen, farm: &str, machine: &str, picks_up: bool, published: &[Program]) -> Json {
+    Json::object([
+        ("farm", farm.into()),
+        ("machine", machine.into()),
+        ("picks_up", picks_up.into()),
+        ("in_use", in_use(seen).into()),
+        ("since", since(seen).map_or(Json::Null, Json::from)),
+        ("programs", Json::List(running(seen, published).into_iter().map(Program::for_a_person).collect())),
+    ])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,6 +234,19 @@ mod tests {
         assert_eq!(since(&seen("CORP", "alex.urban", State::Disconnected, &[])), Some(1_763_474_400));
         assert_eq!(since(&seen("CORP", "alex.urban", State::Active, &[])), Some(1_763_467_200));
         assert!(in_use(&seen("CORP", "alex.urban", State::Active, &[])));
+    }
+
+    #[test]
+    fn a_person_is_told_of_their_session_with_its_programs_and_where_their_icons_are() {
+        let programs = [Program { icon: Some("5d41".to_string()), ..program("Ledger", "||ledger") }, program("Payroll", "||payroll")];
+        let session = seen("CORP", "alex.urban", State::Disconnected, &["rdpshell.exe", "ledger.exe"]);
+        assert_eq!(
+            for_a_person(&session, "Work Resources", "Work Resources", true, &programs).write(),
+            concat!(
+                r#"{"farm":"Work Resources","machine":"Work Resources","picks_up":true,"in_use":false,"since":1763474400,"#,
+                r#""programs":[{"name":"Ledger","icon":"/api/icons/5d41.png"}]}"#
+            )
+        );
     }
 
     #[test]

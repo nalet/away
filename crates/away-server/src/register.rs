@@ -100,6 +100,14 @@ pub struct Program {
     pub run: String,
 }
 
+impl Program {
+    /// What a person is told of it: its name, and the address of its icon, where it has one.
+    pub fn for_a_person(&self) -> Json {
+        let icon = self.icon.as_ref().map_or(Json::Null, |sum| format!("/api/icons/{sum}.png").into());
+        Json::object([("name", self.name.as_str().into()), ("icon", icon)])
+    }
+}
+
 /// The largest a picture of the files may be, in bytes.
 pub const LARGEST_PICTURE: usize = 256 * 1024;
 
@@ -938,18 +946,7 @@ impl Machine {
             ("address", self.address.as_str().into()),
             ("groups", Json::List(self.groups.iter().map(|group| group.as_str().into()).collect())),
             ("desktop", self.desktop.map_or(Json::Null, |(over, port)| way(Some(over), port))),
-            (
-                "programs",
-                Json::List(
-                    self.programs
-                        .iter()
-                        .map(|program| {
-                            let icon = program.icon.as_ref().map_or(Json::Null, |sum| format!("/api/icons/{sum}.png").into());
-                            Json::object([("name", program.name.as_str().into()), ("icon", icon)])
-                        })
-                        .collect(),
-                ),
-            ),
+            ("programs", Json::List(self.programs.iter().map(Program::for_a_person).collect())),
             ("shell", self.shell.map_or(Json::Null, |port| way(None, port))),
             ("collection", self.collection.as_deref().map_or(Json::Null, Json::from)),
         ]);

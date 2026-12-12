@@ -1589,7 +1589,15 @@ test.describe('a session', () => {
 
   test('what a person left running on the machines of a farm is on home and on the sessions page, and a click picks it up', async ({ page }) => {
     const { asked } = watch(page);
-    // the server says what the machines of a farm hold for the person: here, as a farm would
+    // the server says what the machines of a farm hold for the person: here, as a farm
+    // would, with an icon the server has
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: /^Ledger/ })).toBeVisible();
+    const icon = await page.evaluate(async () => {
+      const told = (await (await fetch('/api/machines')).json()) as { machines: { programs: { name: string; icon: string | null }[] }[] };
+      return told.machines.flatMap((machine) => machine.programs).find((program) => program.name === 'Ledger')?.icon ?? null;
+    });
+    expect(icon).not.toBeNull();
     const left = {
       sessions: [
         {
@@ -1600,7 +1608,7 @@ test.describe('a session', () => {
           since: Math.floor(Date.now() / 1000) - 600,
           programs: [
             { name: 'Books', icon: null },
-            { name: 'Ledger', icon: null },
+            { name: 'Ledger', icon },
           ],
         },
         { farm: 'Work Resources', machine: 'Desktops', picks_up: false, in_use: true, since: null, programs: [] },
@@ -1615,6 +1623,7 @@ test.describe('a session', () => {
     await expect(apps).toHaveAttribute('href', '/machines/apps-01/left-running');
     await expect(apps).toContainText(/Work Resources · left at \d\d:\d\d/);
     await expect(apps).toContainText('Books, Ledger');
+    await expect.poll(() => apps.getByTitle('Ledger').evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBeGreaterThan(0);
     const desktop = section.getByRole('link', { name: /^Desktop/ });
     await expect(desktop).toHaveAttribute('href', '/machines/Desktops/desktop');
     await expect(desktop).toContainText('Work Resources · open on another device');
@@ -1622,6 +1631,10 @@ test.describe('a session', () => {
     // what is looked for is what matches it, and nothing else
     await page.getByRole('searchbox').fill('Ledger');
     await expect(section).toHaveCount(0);
+    // a farm called Apps is not said a second time on the card that is
+    left.sessions[0]!.farm = 'Apps';
+    await page.goto('/');
+    await expect(apps.locator('.sub')).toHaveText(/^left at /);
 
     // and so they are on the page of the sessions, where a click picks the programs up
     // where they were left: no program is asked for

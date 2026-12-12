@@ -71,6 +71,8 @@ export function LeftRunning({ left, go }: { left: Left[]; go: (to: string) => vo
           const to = session.picks_up ? pickUpOf(session.machine) : desktopOf(session.machine);
           const what = session.picks_up ? t.apps : t.desktop;
           const Icon = session.picks_up ? AppWindow : Monitor;
+          // a farm that is called what the card is says nothing more
+          const farm = session.farm.toLowerCase() === what.toLowerCase() ? null : session.farm;
           const state = session.in_use ? t.inUse : session.since !== null ? t.leftAt(when(session.since)) : null;
           return (
             <li key={`${session.farm} ${session.machine} ${nth}`}>
@@ -78,7 +80,7 @@ export function LeftRunning({ left, go }: { left: Left[]; go: (to: string) => vo
                 <Icon size={22} aria-hidden="true" />
                 <span className="main">
                   <span className="name">{what}</span>
-                  <span className="sub">{[session.farm, state].filter(Boolean).join(' · ')}</span>
+                  <span className="sub">{[farm, state].filter(Boolean).join(' · ')}</span>
                   {session.programs.length > 0 && (
                     <span className="running">
                       {session.programs.map((program) =>

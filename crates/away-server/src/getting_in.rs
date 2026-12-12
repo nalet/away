@@ -314,32 +314,8 @@ impl GettingIn {
                         false => (desktop, false),
                     };
                     let Some(opens) = opens else { continue };
-                    let running = hosts::running(session, programs.map_or(&[][..], |programs| &programs.programs));
-                    let since = hosts::since(session);
-                    found.push((
-                        since.unwrap_or(0),
-                        Json::object([
-                            ("farm", farm.into()),
-                            ("machine", opens.name.as_str().into()),
-                            ("picks_up", picks_up.into()),
-                            ("in_use", hosts::in_use(session).into()),
-                            ("since", since.map_or(Json::Null, Json::from)),
-                            (
-                                "programs",
-                                Json::List(
-                                    running
-                                        .iter()
-                                        .map(|program| {
-                                            Json::object([
-                                                ("name", program.name.as_str().into()),
-                                                ("icon", program.icon.as_deref().map_or(Json::Null, Json::from)),
-                                            ])
-                                        })
-                                        .collect(),
-                                ),
-                            ),
-                        ]),
-                    ));
+                    let published = programs.map_or(&[][..], |programs| &programs.programs);
+                    found.push((hosts::since(session).unwrap_or(0), hosts::for_a_person(session, farm, &opens.name, picks_up, published)));
                 }
             }
         }
