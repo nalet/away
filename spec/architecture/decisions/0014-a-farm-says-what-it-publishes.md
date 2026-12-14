@@ -1,6 +1,6 @@
 # ADR-0014: A farm says itself what it publishes, and the server asks it
 
-**Status:** Accepted · 2026-11-14. The owner chose this way the same day, among three that were put to them. It is built: the server reads a farm's feed, what the farm publishes is in force beside the files ([the machines and the rules](../../../docs/machines.md#a-farm)), and a desktop the farm publishes opens through its broker.
+**Status:** Accepted · 2026-11-14. The owner chose this way the same day, among three that were put to them. It is built: the server reads a farm's feed, what the farm publishes is in force beside the files ([the machines and the rules](../../../docs/machines.md#a-farm)), and a desktop the farm publishes opens through its broker. Its fifth point is amended by [ADR-0018](./0018-the-farms-machines-say-what-is-open-on-them.md) (2026-12-14): the server also asks the machines the farm's entry names which sessions are open on them, as the same account.
 
 ## Context
 
@@ -47,6 +47,6 @@ Two things in the architecture bear on A:
 ### What this rules out
 
 - **No list of a farm's programs in the files** beside a feed that is read: one of the two would be wrong.
-- **No way from the server to a machine other than a farm's feed.** Testing a machine and opening one stay the gateway's.
+- **No way from the server to a machine other than a farm's feed**, and since [ADR-0018](./0018-the-farms-machines-say-what-is-open-on-them.md) the question to the farm's machines which sessions are open on them. Testing a machine and opening one stay the gateway's.
 - **No reading as the person.** The feed is read as one account, at the server's pace, and never with the sign-in of whoever looks at a page.
 - **No change on the farm.** Away reads what the farm publishes. Publishing a program is done on the farm.

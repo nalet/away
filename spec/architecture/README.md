@@ -182,7 +182,7 @@ decided, why, what follows from it, and what it rules out.
 
 | Decision records | Proposed | Accepted | Superseded | Rejected |
 |---|---|---|---|---|
-| 18 | 2 | 16 |  |  |
+| 18 | 1 | 17 |  |  |
 
 The first release holds 122 capabilities, and a component of Away's own carries each: 29 are carried by one component, the others by up to 6.
 <!-- end: state -->

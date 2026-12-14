@@ -1,6 +1,6 @@
 # ADR-0018: The machines of a farm say which sessions are open on them, and the server asks them
 
-**Status:** Proposed · 2026-12-11. The owner asked for a way back to the session they left, named for what it is rather than for the program they opened it with, chose the account that asks among those that were put to them, and had it built: the server asks the machines a farm's entry names, home and the sessions page show what each person left running there, and a click picks it up. The record waits for the owner to accept it by its number.
+**Status:** Accepted · 2026-12-14. The owner asked for a way back to the session they left, named for what it is rather than for the program they opened it with, chose the account that asks among those that were put to them, and had it built: the server asks the machines a farm's entry names, home and the sessions page show what each person left running there, and a click picks it up. It was proposed on 2026-12-11, and the owner accepted it by its number.
 
 ## Context
 

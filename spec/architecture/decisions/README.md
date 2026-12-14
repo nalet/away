@@ -27,7 +27,7 @@ capabilities it governs and the work packages that rest on it.
 | [ADR‑0015](./0015-a-widely-used-database-client.md) | The server speaks to its database with a client that is widely used | Accepted | — |
 | [ADR‑0016](./0016-a-picture-that-moves.md) | A picture that moves is measured, then shown whole, then taken as the machine composes it | Proposed | — |
 | [ADR‑0017](./0017-away-keeps-the-secrets-of-machines-sealed.md) | Away keeps the passwords of machines itself, sealed so that only the issuer opens them | Accepted | — |
-| [ADR‑0018](./0018-the-farms-machines-say-what-is-open-on-them.md) | The machines of a farm say which sessions are open on them, and the server asks them | Proposed | — |
+| [ADR‑0018](./0018-the-farms-machines-say-what-is-open-on-them.md) | The machines of a farm say which sessions are open on them, and the server asks them | Accepted | — |
 
 ## What each governs
 
