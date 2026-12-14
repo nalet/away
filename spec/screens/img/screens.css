@@ -90,11 +90,12 @@ svg.i.s24 { width: 24px; height: 24px; } svg.i.s32 { width: 32px; height: 32px; 
 .computer.railed > .tb .end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .computer.railed > .tb .search-field { width: 576px; margin-right: 8px; }
 .computer.railed > .crail { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 0;
-                            background: var(--bg-2); border-right: 1px solid var(--border); position: relative; z-index: 9; }
+                            background: var(--bg-2); box-shadow: inset -1px 0 0 var(--border); position: relative; z-index: 9; }
 .computer.railed > .crail .it { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--fg-muted); position: relative; }
 .computer.railed > .crail .it svg.i { width: 24px; height: 24px; }
-/* the current view: blue on a lighter square, and a bar on its edge, so not by colour alone */
-.computer.railed > .crail .it.on { color: var(--cloud-blue); background: var(--surface-2); box-shadow: inset 2px 0 0 var(--cloud-blue); }
+/* the current view: blue, and a bar on the line between the rail and the page, so not by colour alone */
+.computer.railed > .crail .it.on { color: var(--cloud-blue); }
+.computer.railed > .crail .it.on::after { content: ""; position: absolute; top: 0; bottom: 0; right: -16px; width: 2px; background: var(--cloud-blue); }
 .computer.railed > .crail .gap { flex: 1; }
 .computer.railed > .cpage { grid-column: 2; grid-row: 2; min-width: 0; overflow: hidden; position: relative; }
 .computer .pg { padding: 32px 48px; }
@@ -122,9 +123,9 @@ svg.i.s24 { width: 24px; height: 24px; } svg.i.s32 { width: 32px; height: 32px; 
 .phone.side > .side-col > .scroll { flex: 1; position: relative; overflow: hidden; }
 .phone.side > .side-col > .tb { height: 48px; }
 .phone.side > .siderail { width: 80px; height: auto; flex: none; display: flex; flex-direction: column; justify-content: center; gap: 8px; background: var(--bg-2);
-                          border-top: 0; border-right: 1px solid var(--border); position: relative; z-index: 10; }
+                          border-top: 0; box-shadow: inset -1px 0 0 var(--border); position: relative; z-index: 10; }
 .phone.side > .siderail > span { height: 48px; }
-.phone.side > .siderail .on { color: var(--cloud-blue); box-shadow: inset 2px 0 0 var(--cloud-blue); }
+.phone.side > .siderail .on { color: var(--cloud-blue); box-shadow: inset -2px 0 0 var(--cloud-blue); }
 
 /* ── a machine's tile ───────────────────────────────────────────────── */
 /* built like the design system's tile (its surface, its border, its icon in blue), with what a
@@ -199,14 +200,14 @@ svg.i.s24 { width: 24px; height: 24px; } svg.i.s32 { width: 32px; height: 32px; 
    frame.js draws the mark at its top, the controls and its foot; the drawing writes the windows, each as its icon.
    The windows' room is beside it. On a phone it lies over the picture, swiped in from the strip at the edge */
 .prail { position: absolute; left: 0; top: 0; bottom: 0; width: 56px; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 4px;
-         padding: 8px 0; background: var(--bg-2); border-right: 1px solid var(--border); }
+         padding: 8px 0; background: var(--bg-2); box-shadow: inset -1px 0 0 var(--border); }
 .prail .pr-top { padding-bottom: 4px; border-bottom: 1px solid var(--border); }
 .prail .pr-mark { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 1px; font: 700 18px/1 var(--ff-mono); color: var(--fg-2); }
 .prail .pr-mark svg { width: 14px; height: 14px; }
 .prail .pr-mark.on { background: var(--surface-2); color: var(--cloud-blue); }   /* pressed, its list open */
 .prail .pr-win { width: 40px; height: 40px; flex: none; position: relative; display: flex; align-items: center; justify-content: center; }
-/* the window in front: a lighter ground and a bar on its edge, as the rail marks the current view, so not by colour alone */
-.prail .pr-win.on { background: var(--surface-2); box-shadow: inset 2px 0 0 var(--cloud-blue); }
+/* the window in front: a bar on the line between the rail and the windows, as the rail marks the current view */
+.prail .pr-win.on::after { content: ""; position: absolute; top: 0; bottom: 0; right: -8px; width: 2px; background: var(--cloud-blue); }
 .prail .pr-win .pico { width: 24px; height: 24px; font-size: 13px; }
 .prail .pr-gap { flex: 1; }
 .prail .pr-btn { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--fg-muted); }

@@ -47,13 +47,13 @@ switched to.
 
 ## 7.2 The rail
 
-![The rail down the left edge: the Away mark at its top, then a green L, a second green L on a lighter ground with a blue bar on its edge, and a blue R; low down the buttons for the keys, the clipboard, filling the screen and ending; at the foot a button with an arrow pointing up, DE in a frame, and 14:32 over 16.11.](img/programs-rail-computer.png)
+![The rail down the left edge: the Away mark at its top, then a green L, a second green L with a blue bar beside it on the rail's right edge, and a blue R; low down the buttons for the keys, the clipboard, filling the screen and ending; at the foot a button with an arrow pointing up, DE in a frame, and 14:32 over 16.11.](img/programs-rail-computer.png)
 
 **Figure 7.2** The rail, with three windows open.
 
 1. **The Away mark** lists the machine's programs (7.3).
-2. **The window in front**, as its own icon, stands on a lighter ground with a
-   blue bar on its edge, as the current view does in the rail of
+2. **The window in front**, as its own icon, has a blue bar on the line between
+   the rail and the windows, as the current view has in the rail of
    [chapter 2](./frame.md).
 3. **Another window.** A click brings it to the front and gives it the keys; its
    icon keeps its place.

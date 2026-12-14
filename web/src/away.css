@@ -33,13 +33,19 @@ a { color: var(--cloud-blue); }
 .bar .mark:focus-visible { outline-offset: -4px; }
 .bar .end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
-.rail { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 0; background: var(--bg-2); border-right: 1px solid var(--border); position: relative; z-index: 9; }
+/* the line between a rail and what is beside it is the rail's last pixel, drawn as a shadow within
+   it and not as a border: so the mark of the current view can lie over the line */
+.rail { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 0; background: var(--bg-2); box-shadow: inset -1px 0 0 var(--border); position: relative; z-index: 9; }
 .rail .gap { flex: 1; }
 .it { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--fg-muted); position: relative; }
 .it:hover { color: var(--fg); }
 .it:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-/* the current view: blue on a lighter square, and a bar on its edge, so not by colour alone */
-.rail .it.on { color: var(--cloud-blue); background: var(--surface-2); box-shadow: inset 2px 0 0 var(--cloud-blue); }
+/* the lighter square means that the pointer is on a view, and nothing else */
+.rail .it:hover { background: var(--surface-2); }
+/* the current view: its icon in blue, and a blue bar on the line between the rail and the page, so
+   not by colour alone. The tabs on a phone have theirs on the edge towards the page too */
+.rail .it.on { color: var(--cloud-blue); }
+.rail .it.on::after { content: ""; position: absolute; top: 0; bottom: 0; right: -16px; width: 2px; background: var(--cloud-blue); }
 
 .page { grid-column: 2; grid-row: 2; min-width: 0; overflow: auto; position: relative; }
 .page:focus { outline: none; }
@@ -253,8 +259,8 @@ a.m:focus-visible { border-color: var(--cloud-blue); }
    computer it stands always, as a taskbar, and the windows sit beside it; on a phone it waits at
    the left edge and is swiped in over the picture. A desktop has no rail: its bar is at the top */
 .sess .srail { z-index: 2; width: 56px; flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 4px;
-               padding: 8px 0; background: var(--bg-2); border-right: 1px solid var(--border); }
-.sess .srail.over { position: absolute; top: 0; left: 0; bottom: 0; z-index: 4; box-shadow: 8px 0 24px #00000073; animation: away-rail-in 0.18s ease-out; }
+               padding: 8px 0; background: var(--bg-2); box-shadow: inset -1px 0 0 var(--border); }
+.sess .srail.over { position: absolute; top: 0; left: 0; bottom: 0; z-index: 4; box-shadow: inset -1px 0 0 var(--border), 8px 0 24px #00000073; animation: away-rail-in 0.18s ease-out; }
 @keyframes away-rail-in { from { transform: translateX(-100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sess .srail.over { animation: none; } }
 /* beside a swiped-in rail, a touch on the picture puts the rail away and reaches nothing else */
@@ -363,8 +369,10 @@ a.m:focus-visible { border-color: var(--cloud-blue); }
 .sess .srail .win { border: 0; background: none; cursor: pointer; }
 .sess .srail .win .icon { display: block; width: 24px; height: 24px; }
 .sess .srail .win:hover { background: var(--surface-2); color: var(--fg); }
-/* the window in front: on a lighter square, with a bar on its edge, as the current view of Away's own rail */
-.sess .srail .win.on { background: var(--surface-2); box-shadow: inset 2px 0 0 var(--cloud-blue); color: var(--fg); }
+/* the window in front: a bar on the line between the rail and the windows, as the current view of
+   Away's own rail. Its icon keeps the colours the machine gave it */
+.sess .srail .win.on { color: var(--fg); }
+.sess .srail .win.on::after { content: ""; position: absolute; top: 0; bottom: 0; right: -8px; width: 2px; background: var(--cloud-blue); }
 /* the icons of the tray: beside the rail's foot, in rows of four, as Windows shows those it keeps */
 .sess .srail .traypanel { width: auto; padding: 8px; }
 .sess .srail .traygrid { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, 40px); gap: 4px; }

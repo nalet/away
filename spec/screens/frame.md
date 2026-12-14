@@ -18,8 +18,9 @@ icons alone, in a rail on a wide screen and in a tab bar on a phone.
 1. **The mark**, the chevron and the letter a, over the rail and as wide as it.
    It leads home.
 2. **The rail**: the views, one under the other, each its icon alone.
-3. **The current view** is blue on a lighter square, with a blue bar on its left
-   edge, so that it never shows by colour alone.
+3. **The current view** is blue, with a blue bar on the line between the rail
+   and the page, so that it never shows by colour alone. A lighter square means
+   only that the pointer is on a view.
 4. **Settings**, at the rail's foot ([chapter 11](./settings.md)).
 5. **The search** finds a machine by its name, its address or its group, from
    any page ([chapter 4](./machines.md)). The `/` key puts the cursor in it.
@@ -75,14 +76,15 @@ The views are few, and the same for everyone:
 2. **The search** opens over the page, with the keyboard.
 3. **The avatar** opens the same menu, with settings in it.
 4. **The tabs**: the same views as icons alone, in the same order.
-5. **The current view** is blue with a blue bar on its top edge.
+5. **The current view** is blue with a blue bar on its top edge, towards the
+   page.
 
 ![A phone held sideways: the tabs are a rail down the left edge, and the top bar is slimmer.](img/frame-sideways-phone.png)
 
 **Figure 2.5** The frame on a phone held sideways.
 
 1. **The tabs become a rail** down the left edge, so the page keeps its height.
-2. **The current view** has its bar on its left edge.
+2. **The current view** has its bar on the line between the rail and the page.
 3. **The page.**
 
 - Turning the phone moves the tabs and nothing else.

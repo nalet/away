@@ -31,6 +31,18 @@ async function accessible(page: Page) {
   expect(found.violations.map((violation) => `${violation.id}: ${violation.help} (${violation.nodes.length})`)).toEqual([]);
 }
 
+// How a rail marks what is current: a bar in the design system's blue, on the line between
+// the rail and what is beside it, as high as the icon's square, and no lighter square, which
+// is the pointer's.
+async function marked(rail: Locator, current: Locator) {
+  const edge = await rail.evaluate((element) => element.getBoundingClientRect().right);
+  const mark = await current.evaluate((element) => {
+    const [its, bar, box] = [getComputedStyle(element), getComputedStyle(element, '::after'), element.getBoundingClientRect()];
+    return { ground: its.backgroundColor, right: box.right - parseFloat(bar.right), width: bar.width, high: parseFloat(bar.height) === box.height, colour: bar.backgroundColor };
+  });
+  expect(mark).toEqual({ ground: 'rgba(0, 0, 0, 0)', right: edge, width: '2px', high: true, colour: 'rgb(88, 166, 255)' });
+}
+
 // What has the keyboard's focus, by its name.
 function focused(page: Page) {
   return page.evaluate(() => {
@@ -53,6 +65,8 @@ test('someone who opens Away is signed in and sees the frame, and the pages load
   const rail = page.getByRole('navigation', { name: 'views' });
   await expect(rail.getByRole('link')).toHaveCount(6);
   await expect(rail.getByRole('link', { name: 'home' })).toHaveAttribute('aria-current', 'page');
+  await page.mouse.move(640, 600);
+  await marked(rail, rail.getByRole('link', { name: 'home' }));
   await expect(page.getByRole('heading', { level: 1, name: 'home' })).toBeAttached();
   await expect(page.getByRole('heading', { level: 2, name: 'engineering 3' })).toBeVisible();
 
@@ -1702,6 +1716,7 @@ test.describe('a session', () => {
     const front = windows.getByRole('button', { name: 'bring to the front: ledger' });
     await expect(front).toBeVisible();
     await expect(front).toHaveAttribute('aria-current', 'true');
+    await marked(bar, front);
     // the icon is the one the machine gave the window: blue, 32 pixels square, in a frame that covers nothing
     const icon = (x: number, y: number) =>
       front.locator('canvas').evaluate(
