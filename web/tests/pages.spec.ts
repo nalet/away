@@ -1634,7 +1634,7 @@ test.describe('a session', () => {
     await page.goto('/');
     const section = page.getByRole('region', { name: 'left running 2' });
     const apps = section.getByRole('link', { name: /^Apps/ });
-    await expect(apps).toHaveAttribute('href', '/machines/apps-01/left-running');
+    await expect(apps).toHaveAttribute('href', '/machines/apps-01/apps');
     await expect(apps).toContainText(/Work Resources · left at \d\d:\d\d/);
     await expect(apps).toContainText('Books, Ledger');
     await expect.poll(() => apps.getByTitle('Ledger').evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBeGreaterThan(0);
@@ -1654,7 +1654,7 @@ test.describe('a session', () => {
     // where they were left: no program is asked for
     await page.goto(`${AWAY_THAT_KEEPS}/sessions`);
     await page.getByRole('region', { name: 'left running 2' }).getByRole('link', { name: /^Apps/ }).click();
-    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01/left-running`);
+    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01/apps`);
     await expect(page).toHaveTitle('Apps · away');
     await expect(page.getByRole('heading', { level: 1, name: 'Apps' })).toBeVisible();
     await expect(page.getByText('left running on apps-01')).toBeVisible();
@@ -1664,12 +1664,59 @@ test.describe('a session', () => {
     expect(opened.map((request) => new URL(request.url()).search)).toEqual(['?machine=apps-01&picks_up=1']);
   });
 
+  test('a session of programs has one address: the program goes with the click, and a reload picks the session up', async ({ page }) => {
+    const { asked } = watch(page);
+    const opened = () =>
+      asked.filter((request) => request.method() === 'POST' && request.url().includes('/api/sessions')).map((request) => new URL(request.url()).search);
+    // a program is opened by a click on it, and the address is the session's, not the program's
+    await page.goto(`${AWAY_THAT_KEEPS}/programs`);
+    await page.getByRole('link', { name: /^Books/ }).click();
+    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01/apps`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Books' })).toBeVisible();
+    await page.getByLabel('Name').fill('CORP\\alex.urban');
+    await page.getByLabel('Password').fill('a password that exists for these tests alone');
+    await page.getByRole('button', { name: 'sign in' }).click();
+    await expect(page.getByRole('application', { name: 'the windows of Books' })).toBeVisible();
+    expect(opened()).toEqual(['?machine=apps-01&program=Books']);
+
+    // a reload picks up the session as it is, and starts nothing
+    await page.reload();
+    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01/apps`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Apps' })).toBeVisible();
+    await expect(page.getByText('left running on apps-01')).toBeVisible();
+    expect(opened()).toEqual(['?machine=apps-01&program=Books', '?machine=apps-01&picks_up=1']);
+
+    // the addresses that named a program, or what was left running, give way to the session's
+    await page.goto(`${AWAY_THAT_KEEPS}/machines/apps-01/programs/Wages`);
+    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01/apps`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Wages' })).toBeVisible();
+    await page.goto(`${AWAY_THAT_KEEPS}/machines/apps-01/left-running`);
+    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01/apps`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Apps' })).toBeVisible();
+    expect(opened().slice(2)).toEqual(['?machine=apps-01&program=Wages', '?machine=apps-01&picks_up=1']);
+
+    // where the farm's machines say nothing is left running there, the machine's page shows
+    // in the session's place, and the back button leads to the page before
+    await page.route('**/api/sessions?*', (route) =>
+      route.request().method() === 'POST' && route.request().url().includes('picks_up=1')
+        ? route.fulfill({ status: 404, contentType: 'text/plain', body: 'Nothing is left running there for you.\n' })
+        : route.fallback(),
+    );
+    await page.goto(`${AWAY_THAT_KEEPS}/sessions`);
+    await page.goto(`${AWAY_THAT_KEEPS}/machines/apps-01/apps`);
+    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01`);
+    await expect(page.getByRole('region', { name: 'programs 2' })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/sessions`);
+    await accessible(page);
+  });
+
   test("a program opens in a window of its own on Away's ground, beside a rail that is its taskbar", async ({ page }) => {
     const seen = watch(page);
     // a program is opened by a click on it
     await page.goto(`${AWAY_THAT_KEEPS}/programs`);
     await page.getByRole('link', { name: /^Books/ }).click();
-    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01/programs/Books`);
+    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01/apps`);
     await expect(page).toHaveTitle('Books · away');
     await expect(page.getByRole('heading', { level: 1, name: 'Books' })).toBeVisible();
     await expect(page.getByText('program on apps-01')).toBeVisible();
@@ -1832,7 +1879,7 @@ test.describe('a session', () => {
 
     // a program the machine doesn't let be started says so, with the machine's reason behind it
     await page.getByRole('region', { name: 'programs 2' }).getByRole('link', { name: 'Wages' }).click();
-    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01/programs/Wages`);
+    await expect(page).toHaveURL(`${AWAY_THAT_KEEPS}/machines/apps-01/apps`);
     await page.getByLabel('Name').fill('CORP\\alex.urban');
     await page.getByLabel('Password').fill('a password that exists for these tests alone');
     await page.getByRole('button', { name: 'sign in' }).click();

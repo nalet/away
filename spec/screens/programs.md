@@ -44,6 +44,11 @@ switched to.
   shown: the rail says which keyboard the machine types as.
 - The session has the whole browser window, and the browser tab is named after
   the program.
+- The session has one address, whichever program opened it, beside the address
+  of the machine's desktop. The program that was clicked goes along with the
+  click, not in the address: reloading the page, or a link to it, picks up the
+  session as it is and starts nothing. A further program is opened from the
+  rail (7.3), and the address stays.
 
 ## 7.2 The rail
 
@@ -170,6 +175,7 @@ switched to.
 | The machine can't start a further program | the windows stay as they are, and the list says which one: “Payroll didn't start on fin-app-02.”, with the machine's reason behind “details” |
 | The machine has more programs than the window is high | the list of programs turns within the window; its head, a program that didn't start and “other machines” stay in view |
 | The last window was closed | the session ends, and the machine's page shows |
+| The session's address is opened, and the farm's machines say nothing is left running there | the machine's page, in the session's place: the back button leads to the page before |
 | Windows asks whether a program may change the machine | the whole screen Windows shows for it, instead of the windows; the session waits for the answer, and then for the program's window |
 | The connection drops | as for a desktop, in the words of [chapter 6](./desktop.md), with “Your programs are still running on fin-app-02.” |
 

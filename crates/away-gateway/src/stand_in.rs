@@ -76,6 +76,9 @@ struct Kept {
     /// What tells the connection that has the desktop now that another one took it: a
     /// desktop is in one place at a time, as on a Windows machine.
     has_the_desktop: Option<Arc<tokio::sync::Notify>>,
+    /// The programs of a session it holds, left running: a client that asks for no program
+    /// gets their windows back.
+    holds: Vec<String>,
 }
 
 /// How a stand-in signs people in before the desktop.
@@ -182,6 +185,13 @@ impl Machine {
         self.kept.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).seen.clone()
     }
 
+    /// From now on it holds a session that was left running with these programs in it, by
+    /// what they are asked for as, as a Windows machine does once a person left one.
+    pub fn holds(&self, programs: &[&str]) {
+        self.kept.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).holds =
+            programs.iter().map(|program| program.to_string()).collect();
+    }
+
     /// The desktop's picture as the last connection has it now, with the marks it drew.
     pub fn picture(&self) -> Option<Picture> {
         self.kept.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).picture.clone()
@@ -282,9 +292,11 @@ async fn serve(
     secured.write_all(&MAY_COME_IN).await?;
 
     // then the desktop, for as long as the client stays
+    let holds = keeps.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).holds.clone();
+    let holds: Vec<&str> = holds.iter().map(String::as_str).collect();
     let mut desktop = match sends_on {
-        Some(to) => Desktop::new(shows).that_publishes(&[PROGRAM]).that_sends_on(to),
-        None => Desktop::new(shows).that_publishes(&[PROGRAM]),
+        Some(to) => Desktop::new(shows).that_publishes(&[PROGRAM]).that_holds(&holds).that_sends_on(to),
+        None => Desktop::new(shows).that_publishes(&[PROGRAM]).that_holds(&holds),
     };
     // a machine that was handed a smart card reads it once the desktop begins, as a
     // Windows machine does to sign the person in: with the PIN it was handed

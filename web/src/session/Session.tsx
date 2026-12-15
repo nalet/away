@@ -10,7 +10,7 @@ import type { FormEvent, KeyboardEvent as KeyOfReact, PointerEvent as PointerOfR
 
 import { desktopOver, pageOf, useMachines } from '../machines';
 import type { Machine, Program } from '../machines';
-import { addressOf } from '../place';
+import { addressOf, started as programStarted } from '../place';
 import { texts } from '../texts';
 import { ClipboardPanel, useClipboard } from './Clipboard';
 import type { Held, Passes, Takes } from './Clipboard';
@@ -60,9 +60,10 @@ type State =
   | { is: 'open' }
   | { is: 'ended'; why: string };
 
-// One session with a machine's desktop, or with one of its programs, or with the programs
-// left running on it: from asking the server for it to its end.
-function useSession(machine: string, program: string | null, method?: string, picksUp?: boolean) {
+// One session with a machine's desktop, or with its programs: from asking the server for
+// it to its end. A session of programs starts the program it was asked to start, or picks
+// up the programs left running at the machine.
+function useSession(machine: string, program: string | null, method?: string, starts?: string | null) {
   const [state, setState] = useState<State>({ is: 'opening', step: null, asks: null });
   // the windows of the programs, from the front one back
   const [windows, setWindows] = useState<WindowOf[]>([]);
@@ -188,8 +189,11 @@ function useSession(machine: string, program: string | null, method?: string, pi
       }, after);
     };
     const begin = async (anew: boolean) => {
+      // the program is asked for once: a session of programs that is opened again after it
+      // was open has its windows at the machine, and is picked up with nothing started
+      const opens: Record<string, string> = program === null ? {} : starts && !wasOpen ? { program: starts } : { picks_up: '1' };
       const [asked, layout] = await Promise.all([
-        fetch(`/api/sessions?${new URLSearchParams({ machine, ...(picksUp ? { picks_up: '1' } : program === null ? {} : { program }), ...(method ? { signs_in: method } : {}) })}`, {
+        fetch(`/api/sessions?${new URLSearchParams({ machine, ...opens, ...(method ? { signs_in: method } : {}) })}`, {
           method: 'POST',
           headers: { 'x-away': '1' },
         }),
@@ -201,7 +205,10 @@ function useSession(machine: string, program: string | null, method?: string, pi
         // while Away itself is not there, as when it is being updated, it is tried again
         if (anew && asked.status >= 500) throw new Error('Away is not there');
         setLost(null);
-        setState({ is: 'refused', status: asked.status });
+        // programs that are to be picked up, where the farm's machines say none are left
+        // running: nothing is opened, which would be an empty session at the machine
+        if ('picks_up' in opens && asked.status === 404) setState({ is: 'ended', why: 'nothing-left' });
+        else setState({ is: 'refused', status: asked.status });
         return;
       }
       const { ticket } = (await asked.json()) as { ticket: string };
@@ -416,7 +423,7 @@ function useSession(machine: string, program: string | null, method?: string, pi
       pointerIs('usual');
       if (shownAs) URL.revokeObjectURL(shownAs);
     };
-  }, [machine, program, method, picksUp, attempt, canvas]);
+  }, [machine, program, method, starts, attempt, canvas]);
 
   const say = useCallback((message: string | Uint8Array<ArrayBuffer>) => {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(message);
@@ -488,10 +495,11 @@ function useSession(machine: string, program: string | null, method?: string, pi
 interface SessionProps {
   method?: string;
   name: string;
-  program: string | null;
-  // the programs left running on the machine, picked up where they were left
-  picksUp?: boolean;
-  go: (to: string) => void;
+  // whether the session is of the machine's programs, and not of its desktop, and the
+  // program it is to start: none picks up the programs left running there
+  apps: boolean;
+  starts: string | null;
+  go: (to: string, instead?: boolean) => void;
   contact: string | null;
 }
 
@@ -505,29 +513,38 @@ const SHOWS_WITHIN = 800;
 export function Session({ showMachine, ...session }: SessionProps & { showMachine: () => ReactNode }) {
   const [machines] = useMachines();
   const machine = typeof machines === 'string' ? null : (machines.find((one) => one.name === session.name) ?? null);
-  if (session.program === null && machines === 'asking') return <div className="fill" aria-busy="true" />;
-  if (session.program === null && machine?.native_rdp) return showMachine();
+  if (!session.apps && machines === 'asking') return <div className="fill" aria-busy="true" />;
+  if (!session.apps && machine?.native_rdp) return showMachine();
   return <BrowserSession {...session} machine={machine} />;
 }
 
-// The page of a session with a machine's desktop, or with one of its programs, or with
-// the programs left running on it: these are a session of programs, named as one.
-function BrowserSession({ name, program: asked, method, picksUp, go, contact, machine }: SessionProps & { machine: Machine | null }) {
-  const program = picksUp ? texts.leftRunning.apps : asked;
+// The page of a session with a machine's desktop, or with its programs, named for the
+// program it starts, or as the programs left running there are.
+function BrowserSession({ name, apps, starts, method, go, contact, machine }: SessionProps & { machine: Machine | null }) {
+  const picksUp = apps && starts === null;
+  const program = apps ? (starts ?? texts.leftRunning.apps) : null;
   const { state, windows, inFront, allShows, icons, tray, trayPictures, layout, written, started, passes, copied, have, giveUp, gave, give, canvas, say, lost, tryNow, leave, again, waking, cameBack } = useSession(
     name,
     program,
     method,
-    picksUp,
+    starts,
   );
   const toMachines = () => go(machine ? pageOf(name) : addressOf.machines);
 
   useEffect(() => {
     document.title = `${program ?? name} · ${texts.name}`;
   }, [name, program]);
-  // a person who left, or closed the program, is back where the machine is
+  // once the session is open, the program it started is no longer to be started: a reload
+  // picks up the session as it is
+  useEffect(() => {
+    if (state.is === 'open') programStarted();
+  }, [state.is]);
+  // a person who left, or closed the program, is back where the machine is; where nothing
+  // was left running to pick up, the machine's page is there in the session's place, and
+  // the back button doesn't come back to it
   useEffect(() => {
     if (state.is === 'ended' && (state.why === 'left' || state.why === 'closed')) go(pageOf(name));
+    if (state.is === 'ended' && state.why === 'nothing-left') go(pageOf(name), true);
   }, [state, go, name]);
 
   if (state.is === 'open') {
@@ -564,6 +581,8 @@ function BrowserSession({ name, program: asked, method, picksUp, go, contact, ma
     );
   }
   const t = texts.session;
+  // on its way to the machine's page
+  if (state.is === 'ended' && state.why === 'nothing-left') return <div className="fill" aria-busy="true" />;
   if (state.is === 'refused' || state.is === 'ended') {
     const says = state.is === 'refused' ? t.refused(state.status, name) : t.ended(state.why, name);
     return (

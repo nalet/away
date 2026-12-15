@@ -461,6 +461,9 @@ impl Secured {
                 }
             };
 
+            // a session of programs that is picked up asks the machine to start none: whatever
+            // it says of a program from then on is of one asked for later
+            let first_asked = program.as_ref().is_some_and(|program| !program.run.is_empty());
             // what Away is, the channels, the licence, and what each side can do
             let client = Client {
                 width: screen.width,
@@ -496,6 +499,7 @@ impl Secured {
                 windows: Windows::default(),
                 windows_changed: false,
                 started: false,
+                first_asked,
                 started_later: Vec::new(),
                 scratch: vec![0u8; 32 * 1024],
                 reads_a_card,
@@ -574,6 +578,9 @@ pub struct Desktop {
     windows_changed: bool,
     /// Whether the machine said that the program started.
     started: bool,
+    /// Whether the connection asked the machine for a program as it began: one that picks
+    /// up a session of programs asks for none.
+    first_asked: bool,
     /// Whether each program asked for since the first started, in the order they were asked for.
     started_later: Vec<Result<(), String>>,
     scratch: Vec<u8>,
@@ -751,13 +758,13 @@ impl Desktop {
                     // have started, and the session goes on
                     Happened::NotStarted { result, raw } => {
                         let details = format!("{} (its own code {raw:#010x})", away_rdp::rail::why(result));
-                        if self.started {
+                        if self.started || !self.first_asked {
                             self.started_later.push(Err(details));
                         } else {
                             return Err(failure(Step::FirstPicture, Why::ProgramNotStarted, details));
                         }
                     }
-                    Happened::Started if self.started => self.started_later.push(Ok(())),
+                    Happened::Started if self.started || !self.first_asked => self.started_later.push(Ok(())),
                     Happened::Started => self.started = true,
                     Happened::Channels { .. } | Happened::Licensed | Happened::AsksToTakeALicence { .. } | Happened::LicenceTaken(_) => {}
                     Happened::AskedForTheProgram => {}

@@ -31,46 +31,89 @@ export function desktopOf(name: string, method?: string): string {
   return `/machines/${encodeURIComponent(name)}/desktop${method ? `/${encodeURIComponent(method)}` : ''}`;
 }
 
-// Where a program of a machine is open.
+// Where a machine's programs are open: one session holds all of them, whichever opened
+// it, and has one address. Reloading it, or a link to it, picks the session up as it is.
+export function appsOf(machine: string): string {
+  return `/machines/${encodeURIComponent(machine)}/apps`;
+}
+
+// The way to a program of a machine, as a link names it: it opens the session of the
+// machine's programs and starts the program there. The address gives way to the
+// session's own at once, and the program goes along with it, out of sight.
 export function programOf(machine: string, program: string): string {
   return `/machines/${encodeURIComponent(machine)}/programs/${encodeURIComponent(program)}`;
 }
 
-// Where the programs a person left running on a machine are picked up, in the session
-// they were left in.
-export function pickUpOf(machine: string): string {
-  return `/machines/${encodeURIComponent(machine)}/left-running`;
-}
-
-// What a page's address opens, where it opens something: a machine's desktop, one of its
-// programs, or the programs left running on it.
-export function sessionAt(path: string): { machine: string; program: string | null; method?: string; picksUp?: true } | null {
-  const [, machine, method, program, left] = /^\/machines\/([^/]+)\/(?:desktop(?:\/(themselves|restricted-admin-sso))?|programs\/([^/]+)|(left-running))$/.exec(path) ?? [];
+// What a page's address opens, where it opens something: a machine's desktop, or the
+// session of its programs.
+export function sessionAt(path: string): { machine: string; apps: boolean; method?: string } | null {
+  const [, machine, method, apps] = /^\/machines\/([^/]+)\/(?:desktop(?:\/(themselves|restricted-admin-sso))?|(apps))$/.exec(path) ?? [];
   if (!machine) return null;
   try {
-    return {
-      machine: decodeURIComponent(machine),
-      program: program ? decodeURIComponent(program) : null,
-      ...(method ? { method } : {}),
-      ...(left ? { picksUp: true as const } : {}),
-    };
+    return { machine: decodeURIComponent(machine), apps: Boolean(apps), ...(method ? { method } : {}) };
   } catch {
     return null;
   }
 }
 
-export function usePlace(): [string, (to: string) => void] {
-  const [path, setPath] = useState(window.location.pathname);
+// Where the browser is, and the program the session of programs there is to start, where
+// the way there asked for one.
+export interface Place {
+  path: string;
+  starts: string | null;
+}
+
+// The place as the browser has it. An address that names a program, and the one that
+// picked up what was left running before, give way to the session's own address: the
+// program goes along in the browser's history, where neither a link nor a bookmark
+// takes it.
+function here(): Place {
+  const path = window.location.pathname;
+  const [, machine, named] = /^\/machines\/([^/]+)\/(?:programs\/([^/]+)|left-running)$/.exec(path) ?? [];
+  if (machine) {
+    let starts: string | null = null;
+    try {
+      starts = named ? decodeURIComponent(named) : null;
+    } catch {
+      starts = null;
+    }
+    const to = `/machines/${machine}/apps`;
+    window.history.replaceState(starts === null ? null : { starts }, '', to + window.location.search);
+    return { path: to, starts };
+  }
+  const starts = (window.history.state as { starts?: unknown } | null)?.starts;
+  return { path, starts: typeof starts === 'string' ? starts : null };
+}
+
+// The program is no longer to be started where the browser comes back to this place: a
+// reload, or the way forward to it again, picks up the session as it is.
+export function started() {
+  if ((window.history.state as { starts?: unknown } | null)?.starts !== undefined) window.history.replaceState(null, '', window.location.href);
+}
+
+// The address to come back to after signing in: the way to the program, where one is
+// to be started, since nothing of the history goes along.
+export function comeBackTo(place: Place): string {
+  const session = sessionAt(place.path);
+  const to = session?.apps && place.starts !== null ? programOf(session.machine, place.starts) : place.path;
+  return to + window.location.search;
+}
+
+// Where the browser is, and the way to another place. Going instead leaves no step for
+// the back button to come back to.
+export function usePlace(): [Place, (to: string, instead?: boolean) => void] {
+  const [place, setPlace] = useState(here);
   useEffect(() => {
-    const moved = () => setPath(window.location.pathname);
+    const moved = () => setPlace(here());
     window.addEventListener('popstate', moved);
     return () => window.removeEventListener('popstate', moved);
   }, []);
-  const go = useCallback((to: string) => {
-    window.history.pushState(null, '', to);
-    setPath(window.location.pathname);
+  const go = useCallback((to: string, instead?: boolean) => {
+    if (instead) window.history.replaceState(null, '', to);
+    else window.history.pushState(null, '', to);
+    setPlace(here());
   }, []);
-  return [path, go];
+  return [place, go];
 }
 
 // A link inside Away changes the view without loading the page anew. A click that asks

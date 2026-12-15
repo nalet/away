@@ -1269,6 +1269,45 @@ async fn the_programs_left_running_are_picked_up_without_starting_one() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_of_programs_that_is_picked_up_opens_further_programs() {
+    let Some(world) = world("picks-up-and-opens").await else { return };
+    // the machine holds the person's session, with a program left running in it
+    world.machine.holds(&[stand_in::PROGRAM]);
+    let mut browser = Browser::default();
+    browser.sign_in(&world);
+    let sign_in = browser.signed_in_as(&world);
+    let mut session = Session::begin(&world, &sign_in, &browser.ticket(&world, "apps-01&picks_up=1")).await;
+    assert_eq!(session.steps().await.0, ["reaching", "checking", "signing-in"]);
+    session.say(credentials(KNOWN, PASSWORD)).await;
+    let (steps, desktop) = session.steps().await;
+    assert_eq!((steps, desktop.get("desktop").is_some()), (vec!["first-picture".to_string()], true));
+    // the window that was left running is there again, with nothing started for it
+    let windows = session.until("windows").await;
+    assert_eq!(windows.get("in_front").and_then(Json::count), Some(65537));
+    // a program asked for from the page opens in the same session, and the page hears
+    // that it started: the session asked for none as it began
+    session.say(Json::object([("start", "Ledger".into())])).await;
+    let started = tokio::time::timeout(Duration::from_secs(20), session.until("started")).await.expect("the page hears that it started");
+    assert_eq!(started.write(), r#"{"started":{"program":"Ledger","ok":true}}"#);
+    // one the machine doesn't start says so, and the session goes on
+    session.say(Json::object([("start", "Payroll".into())])).await;
+    assert_eq!(
+        session.until("started").await.write(),
+        r#"{"started":{"program":"Payroll","ok":false,"details":"the machine does not let this program be started: it is not among those it publishes (its own code 0x00000002)"}}"#
+    );
+    let asked: Vec<_> = world
+        .machine
+        .seen()
+        .last()
+        .expect("a client came")
+        .about_programs
+        .iter()
+        .filter_map(|asked| if let away_rdp::rail::stand_in::Asked::Start(program) = asked { Some(program.run.clone()) } else { None })
+        .collect();
+    assert_eq!(asked, ["||ledger", "||Payroll"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_program_opens_in_a_window_of_its_own_and_closing_it_ends_the_session() {
     let Some(world) = world("program").await else { return };
     let mut browser = Browser::default();

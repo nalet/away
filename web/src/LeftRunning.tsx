@@ -6,7 +6,7 @@ import { AppWindow, Monitor } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { Program } from './machines';
-import { desktopOf, inPlace, pickUpOf } from './place';
+import { appsOf, desktopOf, inPlace } from './place';
 import { texts } from './texts';
 
 // A session open on a machine of a farm, as the server says it: the farm, the machine of
@@ -68,7 +68,7 @@ export function LeftRunning({ left, go }: { left: Left[]; go: (to: string) => vo
         {left.map((session, nth) => {
           // programs in windows of their own are picked up as they were left; a desktop
           // is opened, and the farm gives back the one that was left
-          const to = session.picks_up ? pickUpOf(session.machine) : desktopOf(session.machine);
+          const to = session.picks_up ? appsOf(session.machine) : desktopOf(session.machine);
           const what = session.picks_up ? t.apps : t.desktop;
           const Icon = session.picks_up ? AppWindow : Monitor;
           // a farm that is called what the card is says nothing more

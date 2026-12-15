@@ -259,6 +259,9 @@ pub struct Desktop {
     sends_on: Option<Redirection>,
     /// The programs it publishes, by what they are asked for as.
     publishes: Vec<String>,
+    /// The programs it holds in a session that was left running, by what they were asked
+    /// for as: a client that asks for no program gets their windows back.
+    holds: Vec<String>,
     /// Whether the client asked for the channel programs are started over.
     programs: bool,
     /// The pieces of a message about programs that is not whole yet.
@@ -342,6 +345,7 @@ impl Desktop {
             hands_out: None,
             sends_on: None,
             publishes: Vec::new(),
+            holds: Vec::new(),
             programs: false,
             pieces: Pieces::default(),
             device_pieces: Pieces::default(),
@@ -363,6 +367,13 @@ impl Desktop {
             sent_the_bar: false,
             ready_for_programs: false,
         }
+    }
+
+    /// The same, as a machine that holds a session left running with these programs in
+    /// it: once a client has said which keyboard it has, it is given back their windows,
+    /// as Windows gives back a session of programs.
+    pub fn that_holds(self, programs: &[&str]) -> Desktop {
+        Desktop { holds: programs.iter().map(|program| program.to_string()).collect(), ..self }
     }
 
     /// The same, as a machine that floats its language bar over the programs' windows,
@@ -824,33 +835,15 @@ impl Desktop {
         Ok(match asked {
             Asked::Start(program) if self.publishes.contains(&program.run) => {
                 let mut send = on_the_programs_channel(&rail::stand_in::result(&program, 0));
-                // where the window is, its icon, and that it is in front, and then what is in
-                // it: a window opened later lies over the ones before
-                let title = program.run.trim_start_matches('|');
-                let id = WINDOW + self.opened;
-                self.windows.insert(0, id);
-                self.opened_last = title.to_string();
-                let mut orders = vec![
-                    window::stand_in::window(id, true, title, WINDOW_IS.0, WINDOW_IS.1),
-                    window::stand_in::icon(id, true, Some((0, self.opened as u16)), &program_icon()),
-                    window::stand_in::in_front(id, &self.windows),
-                ];
-                // the first program puts an icon in the tray, as many do
-                if self.opened == 0 {
-                    orders.push(window::stand_in::tray(id, TRAY_ICON, title, 4, &program_icon()));
+                send.extend(self.opens(&program.run));
+                send
+            }
+            // the session it holds is given back once, with nothing said of a program
+            Asked::Keyboard(_) if !self.holds.is_empty() => {
+                let mut send = Vec::new();
+                for program in std::mem::take(&mut self.holds) {
+                    send.extend(self.opens(&program));
                 }
-                if self.floats_a_language_bar && self.opened == 0 {
-                    orders.push(window::stand_in::window(
-                        LANGUAGE_BAR,
-                        true,
-                        "CiceroUIWndFrame-TF_FloatingLangBar_WndTitle",
-                        (120, 0),
-                        (80, 8),
-                    ));
-                }
-                self.opened += 1;
-                send.extend(about_windows(&orders));
-                send.extend(self.drawn(WINDOW_AT, WINDOW_SIZE));
                 send
             }
             // a program it doesn't publish is not among those it lets be started
@@ -867,6 +860,31 @@ impl Desktop {
             }
             _ => Vec::new(),
         })
+    }
+
+    /// A window of a program, opened: where the window is, its icon, and that it is in
+    /// front, and then what is in it. A window opened later lies over the ones before.
+    fn opens(&mut self, run: &str) -> Vec<u8> {
+        let title = run.trim_start_matches('|');
+        let id = WINDOW + self.opened;
+        self.windows.insert(0, id);
+        self.opened_last = title.to_string();
+        let mut orders = vec![
+            window::stand_in::window(id, true, title, WINDOW_IS.0, WINDOW_IS.1),
+            window::stand_in::icon(id, true, Some((0, self.opened as u16)), &program_icon()),
+            window::stand_in::in_front(id, &self.windows),
+        ];
+        // the first program puts an icon in the tray, as many do
+        if self.opened == 0 {
+            orders.push(window::stand_in::tray(id, TRAY_ICON, title, 4, &program_icon()));
+        }
+        if self.floats_a_language_bar && self.opened == 0 {
+            orders.push(window::stand_in::window(LANGUAGE_BAR, true, "CiceroUIWndFrame-TF_FloatingLangBar_WndTitle", (120, 0), (80, 8)));
+        }
+        self.opened += 1;
+        let mut send = about_windows(&orders);
+        send.extend(self.drawn(WINDOW_AT, WINDOW_SIZE));
+        send
     }
 
     /// What is drawn of this part of the picture, a square at a time.

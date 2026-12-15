@@ -325,6 +325,31 @@ impl GettingIn {
         answer(StatusCode::OK, "application/json", Json::object([("sessions", sessions)]).write())
     }
 
+    /// Whether the person left a session of programs running on the machines that serve
+    /// a farm's entry, as these say it: nothing where none of them is asked or answers, as
+    /// for a machine of no farm.
+    async fn left_programs_on(&self, person: &Person, machine: &Machine) -> Option<bool> {
+        use crate::farm::hosts;
+        let (Some(asks), Some(account)) = (&self.hosts, person.account.as_deref()) else { return None };
+        // a machine of no farm is asked nothing
+        machine.farm.as_ref()?;
+        let now = time::now().as_secs();
+        let mut asked = tokio::task::JoinSet::new();
+        for host in &machine.served_by {
+            let (asks, host) = (Arc::clone(asks), host.clone());
+            asked.spawn(async move { asks.open_now(&host, now).await });
+        }
+        let mut answered = false;
+        while let Some(said) = asked.join_next().await {
+            let Ok(Ok(seen)) = said else { continue };
+            answered = true;
+            if seen.iter().any(|session| session.holds_programs() && hosts::is_theirs(session, account, asks.domain())) {
+                return Some(true);
+            }
+        }
+        answered.then_some(false)
+    }
+
     /// The picture a program has as its icon, for whoever is signed in. A picture is
     /// asked for by a name that is made from the picture itself, so a browser may keep it.
     fn icon(&self, request: &Request<Incoming>, path: &str) -> Answer {
@@ -642,6 +667,11 @@ impl GettingIn {
             None if picks_up => {
                 if machine.programs.is_empty() {
                     return plain(StatusCode::NOT_FOUND, "This machine has no programs to pick up.\n");
+                }
+                // where the farm's machines say that nothing is left running there, the farm
+                // would begin an empty session, and keep it
+                if self.left_programs_on(&person, machine).await == Some(false) {
+                    return plain(StatusCode::NOT_FOUND, "Nothing is left running there for you.\n");
                 }
                 let port = match machine.desktop {
                     Some((Over::Rdp, port)) => port,

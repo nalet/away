@@ -56,10 +56,22 @@ impl Hosts {
     /// is the machine's name, as a farm's file writes it, a port after a colon left out.
     /// It is asked anew where what it said last is older than a few seconds.
     pub async fn open_on(&self, host: &str, now: u64) -> Result<Arc<Vec<Seen>>, String> {
+        self.asked(host, now, FRESH_FOR).await
+    }
+
+    /// The same, asked anew whatever it said a moment ago: for a session that is about to
+    /// be picked up, which may have begun since.
+    pub async fn open_now(&self, host: &str, now: u64) -> Result<Arc<Vec<Seen>>, String> {
+        self.asked(host, now, 0).await
+    }
+
+    /// What a machine said, where it said it less than so many seconds ago, and what it
+    /// says now where not.
+    async fn asked(&self, host: &str, now: u64, fresh_for: u64) -> Result<Arc<Vec<Seen>>, String> {
         let host = without_port(host);
         let held = self.said.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).entry(host.to_string()).or_default().clone();
         let mut held = held.lock().await;
-        if let Some(said) = held.as_ref().filter(|said| now < said.at + FRESH_FOR) {
+        if let Some(said) = held.as_ref().filter(|said| now < said.at + fresh_for) {
             return said.seen.clone();
         }
         let seen = match tokio::time::timeout(SAYS_ALL_WITHIN, ask(host, self.account.clone())).await {

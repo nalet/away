@@ -29,7 +29,7 @@ Three ways to ask were put to the owner: as the account that reads the farms' fe
 - A machine that does not answer, or answers too slowly, shows nothing of its sessions, and the server's log says why. Home is not held up by it.
 - A session is known as a person's by the name of its account. Where the sign-in names the account differently from the machine, nothing shows as theirs.
 - The chart's network rules open SMB's port from the server to the machines' addresses, and an operator can narrow them.
-- Where the session ended between the look and the click, the farm makes a new one with nothing in it: the page waits for a first picture and says, after two minutes, that none came.
+- A session of programs has one address, whichever program opened it, and the program goes along with the click rather than in the address. Opening that address with no program, from a card, a link or a reload, picks the session up. Before it does, the server asks the farm's machines again, whatever they said a moment before, and where none of their sessions of programs is the person's it opens nothing: the farm would make a new one with nothing in it, and keep it. The page shows the machine's page instead. A session that ends between that answer and the connection still leaves an empty one, and the page says, after two minutes, that no picture came. (Added on 2026-12-15, with the session's own address.)
 
 ### What this rules out
 

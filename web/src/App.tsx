@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Frame } from './Frame';
 import { Failed, Gate, NotSetUp, Unreached } from './Gate';
 import { pageOf } from './machines';
-import { sessionAt, usePlace } from './place';
+import { comeBackTo, sessionAt, usePlace } from './place';
 import { Session } from './session/Session';
 import { askWho, signInAt, signOut } from './who';
 import type { Who } from './who';
@@ -14,7 +14,8 @@ const ASKS_EVERY = 30_000;
 
 export function App() {
   const [who, setWho] = useState<Who | 'unreached' | null>(null);
-  const [path, go] = usePlace();
+  const [place, go] = usePlace();
+  const { path } = place;
 
   const ask = useCallback(() => {
     askWho().then(
@@ -37,7 +38,7 @@ export function App() {
   if (who === 'unreached') return <Unreached again={ask} />;
   if (!who.set_up) return <NotSetUp />;
 
-  const here = window.location.pathname + window.location.search;
+  const here = comeBackTo(place);
   if (!who.signed_in) {
     const asked = new URLSearchParams(window.location.search);
     if (who.failed) return <Failed failed={who.failed} contact={who.contact} />;
@@ -63,9 +64,9 @@ export function App() {
       <Session
         key={path}
         name={session.machine}
-        program={session.program}
+        apps={session.apps}
+        starts={session.apps ? place.starts : null}
         method={session.method}
-        picksUp={session.picksUp}
         go={go}
         contact={who.contact}
         showMachine={() => frame(pageOf(session.machine))}

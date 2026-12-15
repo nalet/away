@@ -178,7 +178,11 @@ publishes.
   are open on them, and shows each person their own: a session of programs as
   Apps, and one of a desktop as Desktop, with the farm's name, since when it
   was left or that it is open on another device, and the programs that run in
-  it. A click picks it up as it was left, and starts no program. A farm that
+  it. A click picks it up as it was left, and starts no program; so does
+  reloading a session of the farm's programs, whose address is the session's
+  and names no program. Before it picks one up, the server asks the machines
+  again, and where they say nothing is left there, the farm's page shows
+  instead of an empty session. A farm that
   names no machines shows nothing left running, and a machine that doesn't
   answer shows nothing of its own; the server writes a line:
   `a machine of a farm did not say what is open on it`.
