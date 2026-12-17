@@ -5,6 +5,8 @@ export const texts = {
   skip: 'skip to the page',
   console: {
     title: 'physical console', kvm: 'screen (KVM)', serial: 'serial', both: 'side by side',
+    browser: 'Open KVM in browser',
+    signIn: (host: string) => `Sign in separately at ${host} in a new tab. Away doesn’t share that tab over MCP.`,
     explain: (name: string) => `See what ${name} shows as it starts. Anyone at the machine can see what you do on its screen.`,
     here: 'keyboard here', select: 'use keyboard here', readOnly: 'read only', open: 'opening…',
     busy: 'This console is in use. Try again when the other person has finished.',
@@ -23,6 +25,12 @@ export const texts = {
   sharing: {
     controls: (name: string) => `${name} has control`, title: 'sharing over MCP', review: 'review', decline: 'decline', client: 'Client', destination: 'Machine', program: 'Program', session: 'Session', as: 'As',
     asks: (client: string, machine: string) => `${client} (AI) requests access to ${machine} through MCP.`,
+    approvals: 'Serial approvals', approvalOff: 'automatic serial access off', untilRevoked: 'serial access allowed until revoked',
+    cancel: 'cancel', allowBrowser: 'Allow on this browser', revoke: 'Revoke serial access', targets: 'Serial targets',
+    approves: 'Automatically approve pending and future requests from this client and its configured conversation. It can open serial connections, read private output and type commands as you without asking again.',
+    renew: 'Each grant lasts up to 10 minutes. The client can renew access with a new request. Opening needs an available Away tab and leaves your current sessions alone.',
+    remember: 'This browser permission stays on until revoked. Revoking it also stops active sharing for these serial requests.',
+    unsupported: 'Automatic approval needs a browser with Web Locks support.',
     attachTitle: 'share this session?', openTitle: 'open a new session?',
     opens: 'This AI assistant wants to open a new session in this tab, read it and control it as you. Any session in this tab will disconnect.',
     attaches: 'This AI assistant wants to join an existing session through MCP. Choose what to share.',

@@ -2,12 +2,12 @@
 // another the machines in the groups an administrator made; and a page for each
 // machine. A click opens a Windows desktop or a program.
 import { Banner, Button, Card, Chevron, Code, EmptyState, Input, Textarea } from '@nalet/design-system';
-import { AppWindow, ArrowLeft, ArrowLeftRight, Cable, Monitor, Search, Server, SquareTerminal, Star } from 'lucide-react';
+import { AppWindow, ArrowLeft, ArrowLeftRight, Cable, ExternalLink, Monitor, Search, Server, SquareTerminal, Star } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { LeftRunning, useLeftRunning } from './LeftRunning';
-import { entriesOf, found, opensDesktop, opensPrograms, pageOf, useFavourites, useMachines } from './machines';
+import { browserKvm, entriesOf, found, opensDesktop, opensPrograms, pageOf, useFavourites, useMachines } from './machines';
 import type { Entry, Machine, Stars } from './machines';
 import { addressOf, consoleOf, desktopOf, inPlace, programOf } from './place';
 import { texts } from './texts';
@@ -281,6 +281,7 @@ export function MachinePage({ name, go }: { name: string; go: (to: string) => vo
     );
   }
   const Icon = iconOf(machine);
+  const external = browserKvm(machine.channels?.serial);
   return (
     <div className="pg ab">
       <div className="pghead">
@@ -349,7 +350,15 @@ export function MachinePage({ name, go }: { name: string; go: (to: string) => vo
                     </a>
                   );
                 })}
+                {external && (
+                  <a className="nc-btn nc-btn--default nc-btn--lg" href={external.href} target="_blank" rel="noopener noreferrer"
+                    referrerPolicy="no-referrer" aria-describedby="browser-kvm">
+                    <ExternalLink size={18} aria-hidden="true" />
+                    <span className="nc-btn__label">{texts.console.browser}</span>
+                  </a>
+                )}
               </div>
+              {external && <p id="browser-kvm">{texts.console.signIn(external.hostname)}</p>}
             </section>
           )}
           {machine.programs.length > 0 && (

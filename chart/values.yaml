@@ -139,6 +139,9 @@ console:
 # The chart creates and reuses a dedicated certificate and a separate secret.
 # Use at most 1024 rules. Their JSON must fit in one 128 KiB environment entry.
 mcp:
+  # Optional standing approval for a single serial-only client. An eligible
+  # signed-in browser must also opt in on the Sessions page. See docs/mcp.md.
+  standing: {}
   enabled: false
   clients: []
   # - {client: workshop, machine: build-01, channel: kvm, open: false, write: false}

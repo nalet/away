@@ -71,6 +71,19 @@ rules:
   Use an ASCII account name of at most 16 bytes and a password of at most
   20 bytes. The connection never deactivates another user's payload.
 
+## Open KVM directly in the browser
+
+For a direct link beside **serial**, add `kvm-url: https://controller.example/`
+to the serial entry. Use an HTTPS hostname without credentials, port, path,
+query or fragment. Only people with access to that serial entry see the link.
+**Open KVM in browser** opens the controller in a new tab without sending
+a referrer. Sign in there separately and launch its KVM viewer. The controller
+manages access in that tab. Away keeps serial available and sends neither
+the link nor the external screen to MCP.
+
+A direct link needs no KVM entry or viewer in Away. The person's browser
+must be able to reach the controller and trust its HTTPS certificate.
+
 ## Install the optional viewer
 
 Serial is part of the Rust gateway. For KVM, use the signed

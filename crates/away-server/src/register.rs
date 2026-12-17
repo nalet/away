@@ -657,6 +657,7 @@ fn machine(
         "account",
         "pin",
         "input",
+        "kvm-url",
     ];
     let shape = "a machine is written as its name, its kind, its address and its ways in, beginning with “- name:”";
     let parts = Parts::of(file, node, &may_hold, "a machine", shape)?;
@@ -731,6 +732,15 @@ fn machine(
         return Err(refused(file, *line, format!("“{other}” is no address of a machine")));
     }
     let (signs_in, line, kept) = signs_in(&parts, file, of)?.unwrap_or((SignsIn::Typed, node.line, None));
+    let kvm_url = if let Some((url, line)) = parts.text("kvm-url", of)? {
+        if !matches!(desktop, Some((Over::Serial, _))) {
+            return Err(refused(file, line, "only a serial console can have a kvm-url"));
+        }
+        // Never echo a rejected URL. It could contain credentials.
+        Some(kvm_origin(&url).ok_or_else(|| refused(file, line, "kvm-url must be an HTTPS origin such as https://controller.example/"))?)
+    } else {
+        None
+    };
     let console = if let Some((over @ (Over::Kvm | Over::Serial), _)) = desktop {
         if signs_in != SignsIn::Kept || shell.is_some() || !programs.is_empty() || collection.is_some() || parts.get("clipboard").is_some()
         {
@@ -756,7 +766,7 @@ fn machine(
             ));
         }
         let input = parts.texts("input", of)?.into_iter().map(|(group, _)| group).collect();
-        Some(Console { name: label, account, pin, input })
+        Some(Console { name: label, account, pin, input, kvm_url })
     } else {
         if ["console", "account", "pin", "input"].iter().any(|key| parts.get(key).is_some()) {
             return Err(refused(file, node.line, "only a console channel takes a controller account, pin or input groups"));
@@ -1003,6 +1013,23 @@ fn is_an_address(text: &str) -> bool {
     }
 }
 
+/// A fixed HTTPS origin for the person's browser. Limit it to a DNS hostname
+/// at the default port. Browsers also treat shortened, octal and hexadecimal
+/// forms ending in a number as IPv4 addresses.
+fn kvm_origin(url: &str) -> Option<String> {
+    let authority = url.strip_prefix("https://")?;
+    let host = authority.strip_suffix('/').unwrap_or(authority).to_ascii_lowercase();
+    let last = host.rsplit('.').next()?;
+    if !is_an_address(&host)
+        || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
+        || last.bytes().all(|b| b.is_ascii_digit())
+        || last.strip_prefix("0x").is_some_and(|hex| hex.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        return None;
+    }
+    Some(format!("https://{host}/"))
+}
+
 /// A named physical console. Each of its channels is an independently authorised entry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Console {
@@ -1014,6 +1041,8 @@ pub struct Console {
     pub pin: String,
     /// Of the people allowed to view the channel, these groups may send input.
     pub input: Vec<String>,
+    /// Optional link shown only in the browser catalog for a permitted serial channel.
+    kvm_url: Option<String>,
 }
 
 impl Machine {
@@ -1022,12 +1051,17 @@ impl Machine {
         self.console.as_ref().is_none_or(|channel| channel.input.iter().any(|wanted| groups.iter().any(|actual| same(wanted, actual))))
     }
 
-    /// Only the channel name and the effective right go to the page.
+    /// Called after the machine rules have selected this person's entries.
+    /// Only that catalog receives the optional link. The controller account,
+    /// internal transport address and pin stay out of the page.
     pub fn visible_to(&self, groups: &[String]) -> Json {
         let mut result = self.for_a_person();
         if let (Some(console), Json::Object(fields)) = (&self.console, &mut result) {
             fields.push(("console".into(), console.name.as_str().into()));
             fields.push(("input".into(), self.input_for(groups).into()));
+            if let Some(url) = &console.kvm_url {
+                fields.push(("kvm_url".into(), url.as_str().into()));
+            }
         }
         result
     }
@@ -1092,6 +1126,7 @@ mod tests {
     pin: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     account: operator
     signs-in: { kept: serial-line }
+    kvm-url: https://Panel.example/
 rules:
   - name: view
     who: [viewers, operators]
@@ -1111,13 +1146,26 @@ rules:
         assert_eq!(screen.desktop, Some((Over::Kvm, 443)));
         assert_eq!(allowed[1].0.desktop, Some((Over::Serial, 623)));
         assert!(screen.input_for(&operators) && !screen.input_for(&viewers) && !allowed[1].0.input_for(&operators));
+        let line = allowed[1].0;
+        let link = line.visible_to(&operators);
+        assert_eq!(link.text_of("kvm_url"), Some("https://panel.example/"));
+        assert!(line.for_a_person().get("kvm_url").is_none());
+        for hidden in ["controller.example", "serial-line", "operator", "bbbbbbbb"] {
+            assert!(!link.write().contains(hidden));
+        }
         let json = screen.visible_to(&viewers);
+        assert!(json.get("kvm_url").is_none());
         assert_eq!(json.text_of("console"), Some("build-01"));
         assert_eq!(json.get("input").and_then(Json::flag), Some(false));
         for hidden in ["controller.example", "front-panel", "viewer", "aaaaaaa"] {
             assert!(!json.write().contains(hidden));
         }
+        let without_link = channels.replace("    kvm-url: https://Panel.example/\n", "");
+        let plain = read(&without_link).unwrap();
+        assert!(plain.machines[1].visible_to(&operators).get("kvm_url").is_none());
         for invalid in [
+            without_link.replace("account: viewer", "account: viewer\n    kvm-url: https://panel.example/"),
+            "machines:\n  - name: desk\n    kind: linux\n    address: desk.example\n    desktop: true\n    kvm-url: https://panel.example/\n".to_string(),
             channels.replace("over: kvm", "over: rdp"),
             channels.replace("account: viewer", "clipboard: both"),
             channels.replace("signs-in: { kept: front-panel }", "shell: true"),
@@ -1125,6 +1173,35 @@ rules:
             channels.replacen("controller.example", "another.example", 1),
         ] {
             assert!(read(&invalid).is_err());
+        }
+    }
+
+    #[test]
+    fn a_browser_kvm_link_is_only_a_fixed_https_hostname() {
+        assert_eq!(kvm_origin("https://Panel-01.Example").as_deref(), Some("https://panel-01.example/"));
+        for invalid in [
+            "http://panel.example/",
+            "javascript:alert(1)",
+            "//panel.example/",
+            "https://",
+            "https:///panel.example/",
+            "https://viewer:password@panel.example/",
+            "https://panel.example:443/",
+            "https://panel.example/console",
+            "https://panel.example//",
+            "https://panel.example/?ticket=x",
+            "https://panel.example#login",
+            "https://panel.example\\@another.example/",
+            "https://panel%2eexample/",
+            "https://panel..example/",
+            "https://panel_name.example/",
+            "https://192.0.2.1/",
+            "https://[2001:db8::1]/",
+            "https://127.1/",
+            "https://0x7f000001/",
+            "https://2130706433/",
+        ] {
+            assert!(kvm_origin(invalid).is_none(), "{invalid}");
         }
     }
 

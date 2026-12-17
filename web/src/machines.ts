@@ -29,6 +29,7 @@ export interface Machine {
   // entries it received, and still requests each session under its own name.
   console?: string;
   input?: boolean;
+  kvm_url?: string;
   channels?: Channels;
   favouriteName?: string;
   native_rdp?: string;
@@ -96,6 +97,20 @@ export function useAsked<Answer>(address: string): [Asked<Answer>, () => void] {
     return () => window.removeEventListener('focus', again);
   }, [again]);
   return [answer, again];
+}
+
+// This is an external link, never a session address or an MCP target.
+// Only accept the canonical HTTPS origin emitted for a permitted serial entry.
+export function browserKvm(serial?: Machine): URL | null {
+  const href = serial?.kvm_url;
+  if (serial?.desktop?.over !== 'serial' || !href || !/^https:\/\/[a-z0-9.-]+\/$/.test(href)) return null;
+  try {
+    const url = new URL(href);
+    if (url.origin + '/' !== href || /^[\d.]+$/.test(url.hostname)) return null;
+    return url;
+  } catch {
+    return null;
+  }
 }
 
 export function groupedConsoles(entries: Machine[]): Machine[] {

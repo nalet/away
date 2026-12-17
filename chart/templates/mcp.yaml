@@ -2,6 +2,18 @@
 mounts only the authority certificate. The gateway mounts only its leaf and key.
 Do not expose either secret to the console viewer or the issuer. */ -}}
 {{- if not (kindIs "bool" .Values.mcp.enabled) }}{{ fail "mcp.enabled must be true or false" }}{{ end -}}
+{{- $standing := .Values.mcp.standing -}}
+{{- if not (kindIs "map" $standing) }}{{ fail "mcp.standing must be a map" }}{{ end -}}
+{{- if $standing -}}
+{{- if or (not .Values.mcp.enabled) (omit $standing "client" "subject" "thread" "keySha256") }}{{ fail "invalid mcp.standing configuration" }}{{ end -}}
+{{- range $name := list "client" "subject" "thread" "keySha256" -}}
+{{- $value := get $standing $name -}}
+{{- if or (not (kindIs "string" $value)) (not (trim $value)) (ne (trim $value) $value) (gt (len $value) 256) (contains "*" $value) (regexMatch "\\p{Cc}" $value) }}{{ fail (printf "mcp.standing needs an explicit %s" $name) }}{{ end -}}
+{{- end -}}
+{{- if not (regexMatch "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$" $standing.thread) }}{{ fail "mcp.standing.thread must be a lower-case UUID" }}{{ end -}}
+{{- if not (regexMatch "^[a-f0-9]{64}$" $standing.keySha256) }}{{ fail "mcp.standing.keySha256 must be a lower-case SHA-256" }}{{ end -}}
+{{- end -}}
+{{- $matched := false -}}
 {{- if .Values.mcp.enabled -}}
 {{- if not .Values.networkRules.enabled }}{{ fail "MCP needs networkRules.enabled" }}{{ end -}}
 {{- if not .Values.signIn.service }}{{ fail "MCP needs signIn.service" }}{{ end -}}
@@ -26,10 +38,15 @@ Do not expose either secret to the console viewer or the issuer. */ -}}
 {{- end -}}
 {{- if not (has $rule.channel (list "rdp" "remoteapp" "vnc" "kvm" "serial")) }}{{ fail "unknown MCP channel" }}{{ end -}}
 {{- if and $rule.open (not $rule.write) }}{{ fail "mcp.clients open requires write" }}{{ end -}}
+{{- if and $standing (eq $standing.client $rule.client) -}}
+{{- $matched = true -}}
+{{- if or (ne $rule.channel "serial") (not $rule.open) (not $rule.write) }}{{ fail "standing approvals require a dedicated serial client with open and write" }}{{ end -}}
+{{- end -}}
 {{- $key := mustToJson (list $rule.client $rule.machine $rule.channel) -}}
 {{- if hasKey $seen $key }}{{ fail "duplicate client, machine and channel in mcp.clients" }}{{ end -}}
 {{- $_ := set $seen $key true -}}
 {{- end -}}
+{{- if and $standing (not $matched) }}{{ fail "mcp.standing.client has no serial permissions" }}{{ end -}}
 {{- $base := include "away.name" . -}}
 {{- $gateway := printf "%s-gateway" $base -}}
 {{- $name := printf "%s-mcp-tls" $base -}}

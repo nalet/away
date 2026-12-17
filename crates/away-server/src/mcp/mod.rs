@@ -4,6 +4,7 @@
 mod auth;
 mod consent;
 mod protocol;
+mod standing;
 mod tools;
 
 use std::collections::HashMap;
@@ -93,7 +94,7 @@ struct Grant {
 }
 
 impl Grant {
-    fn visible(&self) -> Json {
+    fn visible(&self, standing: Option<&str>) -> Json {
         let Json::Object(mut entries) = Json::object([
             ("id", self.id.as_str().into()),
             ("client", self.client.as_str().into()),
@@ -106,6 +107,9 @@ impl Grant {
         ]) else {
             unreachable!()
         };
+        if standing == Some(self.client.as_str()) && self.channel == "serial" {
+            entries.push(("standing".into(), true.into()));
+        }
         if let Some(s) = &self.session {
             entries.push(("session".into(), s.as_str().into()));
         }

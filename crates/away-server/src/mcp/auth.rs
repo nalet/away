@@ -20,6 +20,7 @@ pub(super) struct Rule {
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub(super) rules: Vec<Rule>,
+    pub(super) standing: Option<standing::Standing>,
     pub(super) gateway: Address,
     pub(super) authorities: Option<Vec<u8>>,
     pub(super) secret: Secret,
@@ -32,7 +33,7 @@ impl Settings {
         file: impl Fn(&str) -> std::io::Result<Vec<u8>>,
     ) -> Result<Option<Self>, String> {
         let Some(clients) = variable("AWAY_MCP_CLIENTS") else {
-            if ["AWAY_MCP_GATEWAY", "AWAY_MCP_GATEWAY_SECRET_FILE", "AWAY_MCP_GATEWAY_AUTHORITIES_FILE"]
+            if ["AWAY_MCP_STANDING", "AWAY_MCP_GATEWAY", "AWAY_MCP_GATEWAY_SECRET_FILE", "AWAY_MCP_GATEWAY_AUTHORITIES_FILE"]
                 .iter()
                 .any(|key| variable(key).is_some())
             {
@@ -83,7 +84,8 @@ impl Settings {
         if !(64..=512).contains(&text.len()) || !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err("AWAY_MCP_GATEWAY_SECRET_FILE must contain 32 to 256 random bytes written as hex.".into());
         }
-        Ok(Some(Self { rules, gateway, secret: Secret::new(text), authorities }))
+        let standing = variable("AWAY_MCP_STANDING").map(|raw| standing::Standing::read(&raw, &rules)).transpose()?;
+        Ok(Some(Self { rules, standing, gateway, secret: Secret::new(text), authorities }))
     }
 }
 
@@ -137,6 +139,11 @@ impl Mcp {
         let client = claims.text_of("client_id").or_else(|| claims.text_of("azp"))?;
         if claims.text_of("azp").is_some_and(|azp| azp != client) || !self.settings.rules.iter().any(|r| r.client == client) {
             return None;
+        }
+        if let Some(access) = self.settings.standing.as_ref().filter(|s| s.client == client) {
+            if !access.authentic(headers, claims.text_of("sub")?) {
+                return None;
+            }
         }
         let has = |scope: &str| claims.text_of("scope").is_some_and(|s| s.split_ascii_whitespace().any(|w| w == scope));
         if !has("away.read") {

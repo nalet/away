@@ -124,6 +124,9 @@ binaryData:
 {{- $clients := mustToJson .Values.mcp.clients | replace "$" "\\u0024" -}}
 {{- if ge (len (printf "AWAY_MCP_CLIENTS=%s" $clients)) 131072 }}{{ fail "mcp.clients exceeds the 128 KiB environment entry limit" }}{{ end -}}
 {{- $told = append $told (dict "name" "AWAY_MCP_CLIENTS" "value" $clients) -}}
+{{- with .Values.mcp.standing -}}
+{{- $told = append $told (dict "name" "AWAY_MCP_STANDING" "value" (mustToJson . | replace "$" "\\u0024")) -}}
+{{- end -}}
 {{- $told = append $told (dict "name" "AWAY_MCP_GATEWAY" "value" (printf "https://%s-gateway:8084/internal/mcp" (include "away.name" .))) -}}
 {{- $told = append $told (dict "name" "AWAY_MCP_GATEWAY_AUTHORITIES_FILE" "value" "/run/away/mcp/authority.pem") -}}
 {{- $told = append $told (dict "name" "AWAY_MCP_GATEWAY_SECRET_FILE" "value" "/run/away/mcp-auth/secret") -}}

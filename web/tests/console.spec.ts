@@ -15,6 +15,9 @@ type Options = {
   holdPicture?: boolean;
   readOnly?: boolean;
   oneChannel?: boolean;
+  kvmUrl?: string;
+  standing?: { client: string; machines: string[]; policy: string };
+  eligible?: boolean;
   request?: { target: string; opening?: boolean; write?: boolean; program?: string };
   asks?: boolean;
 };
@@ -28,17 +31,18 @@ async function standIn(page: Page, options: Options = {}) {
   const request = options.request;
   const target = request?.target;
   const grant = {
-    id: 'grant-1', client: 'Atlas', machine: target, opening: !!request?.opening, write: !!request?.write,
+    standing: options.eligible, id: 'grant-1', client: 'Atlas', machine: target, opening: !!request?.opening, write: !!request?.write,
     program: request?.program,
     channel: request?.program ? 'remoteapp' : target === serial ? 'serial' : target === kvm ? 'kvm' : 'rdp', state: 'pending',
     session: request?.opening ? undefined : target + '-session', expires: Math.floor(Date.now() / 1000) + 600,
   };
   const machines = (options.oneChannel ? [serial] : [kvm, serial]).map((name) => ({
     name, kind: 'linux', groups: ['Engineering'], address: '', programs: [], shell: null, collection: null,
+    kvm_url: name === serial ? options.kvmUrl : undefined,
     console: machine, input: !options.readOnly, desktop: { over: name === kvm ? 'kvm' : 'serial', port: name === kvm ? 443 : 623 },
   }));
   const desktop = { name: 'desk-01', kind: 'windows', groups: [], address: '', programs: [], shell: null, collection: null, desktop: { port: 3389 } };
-  await page.route('**/api/**', async (route) => {
+  await page.context().route('**/api/**', async (route) => {
     const call = route.request();
     const { pathname, searchParams } = new URL(call.url());
     const reply = (json: unknown) => route.fulfill({ json });
@@ -56,7 +60,7 @@ async function standIn(page: Page, options: Options = {}) {
         return reply({ ticket, session });
       }
       case '/api/mcp': {
-        if (call.method() === 'GET') return reply({ enabled: !!request, grants: request && grant.state ? [grant] : [] });
+        if (call.method() === 'GET') return reply({ enabled: !!request || !!options.standing, standing: options.standing, grants: request && grant.state ? [grant] : [] });
         expect(searchParams.get('id')).toBe(grant.id);
         const action = searchParams.get('action')!;
         actions.push(action);
@@ -71,7 +75,7 @@ async function standIn(page: Page, options: Options = {}) {
       default: return route.fulfill({ status: 404 });
     }
   });
-  await page.routeWebSocket('**/session', (socket) => {
+  await page.context().routeWebSocket('**/session', (socket) => {
     socket.onMessage((data) => {
       if (typeof data !== 'string') { keys.push(Array.from(data as Uint8Array)); return; }
       const { ticket, input } = JSON.parse(data);
@@ -93,7 +97,7 @@ async function standIn(page: Page, options: Options = {}) {
       }
     });
   });
-  return { requests, actions, keys, received, sockets, send: (ticket: string, data: object) => sockets.get(ticket)!.send(JSON.stringify(data)) };
+  return { requests, actions, keys, grant, received, sockets, send: (ticket: string, data: object) => sockets.get(ticket)!.send(JSON.stringify(data)) };
 }
 
 async function accessible(page: Page) {
@@ -165,6 +169,42 @@ test('busy serial retries only its own connection and a phone switches views wit
   expect(host.requests.sort()).toEqual(['machine=' + kvm, 'machine=' + serial, 'machine=' + serial]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await accessible(page);
+});
+
+test('a direct KVM link opens only the configured controller in a separate tab and leaves serial in Away', async ({ page, context }) => {
+  const kvmUrl = 'https://panel.example/';
+  const host = await standIn(page, { oneChannel: true, kvmUrl });
+  // This tab is a local stand-in too. No request reaches a controller.
+  await context.route('https://panel.example/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Controller</title>' }));
+  await page.goto(path);
+  const link = page.getByRole('link', { name: 'Open KVM in browser' });
+  await expect(link).toHaveAttribute('href', kvmUrl);
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(link).toHaveAccessibleDescription(/panel\.example.*new tab/);
+  await expect(page.getByRole('link', { name: 'side by side' })).toHaveCount(0);
+  await accessible(page);
+  const opened = context.waitForEvent('page');
+  await link.click();
+  const tab = await opened;
+  await expect(tab).toHaveTitle('Controller');
+  await expect(tab).toHaveURL(kvmUrl);
+  expect(await tab.evaluate(() => [window.opener === null, document.referrer])).toEqual([true, '']);
+  await tab.close();
+  await expect(page).toHaveURL(path);
+  expect(host.requests).toEqual([]);
+  expect(host.actions).toEqual([]);
+  await page.getByRole('link', { name: 'serial' }).click();
+  await expect(page.locator('.serial-rows')).toContainText('login:');
+  expect(host.requests).toEqual(['machine=' + serial]);
+});
+
+test('a non-origin value from the catalog can never become a KVM link', async ({ page }) => {
+  await standIn(page, { oneChannel: true, kvmUrl: 'https://viewer@panel.example/console?token=example' });
+  await page.goto(path);
+  await expect(page.getByRole('link', { name: 'serial' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open KVM in browser' })).toHaveCount(0);
 });
 
 test('a single authorised read-only channel offers no keyboard, no controller prompt and no other lane', async ({ page }) => {
@@ -279,6 +319,94 @@ test('a read-only screen ignores pointer, key and wheel input even if the canvas
   await page.getByRole('button', { name: 'leave console' }).click();
   await expect(page).toHaveURL(path);
   expect(host.keys).toEqual([]);
+});
+
+const offer = () => ({ client: 'Atlas', machines: [serial, 'build-02-serial'], policy: 'opaque-fingerprint' });
+
+async function allowSerial(page: Page) {
+  await page.goto('/sessions');
+  await page.getByRole('button', { name: 'Serial approvals' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Atlas');
+  await expect(dialog).toContainText('build-02-serial');
+  await expect(dialog).toContainText('until revoked');
+  await expect(dialog).not.toContainText('opaque-fingerprint');
+  await dialog.getByRole('button', { name: 'Allow on this browser' }).click();
+  await expect(page.getByRole('button', { name: 'Revoke serial access' })).toBeVisible();
+}
+
+test('standing serial control needs explicit consent, survives reload and can be revoked from the console', async ({ page }) => {
+  const host = await standIn(page, { standing: offer(), eligible: true, request: { target: serial, opening: true, write: true } });
+  await page.goto('/sessions');
+  await expect(page.getByText(/automatic serial access off/)).toBeVisible();
+  await page.getByRole('button', { name: 'Serial approvals' }).click();
+  await page.getByRole('button', { name: 'cancel' }).click();
+  expect(host.actions).toEqual([]);
+  expect(host.requests).toEqual([]);
+  host.grant.state = '';
+  await allowSerial(page);
+  expect(await page.evaluate(() => Object.entries(localStorage))).toEqual([['away.serial.approval', 'opaque-fingerprint']]);
+  host.grant.state = 'pending';
+  await page.reload();
+  await expect(page).toHaveURL(consolePath + '/serial');
+  await expect(page.getByText('Atlas has control')).toBeVisible();
+  await expect(page.getByText(/until revoked/)).toBeVisible();
+  expect(host.requests).toEqual(['machine=' + serial + '&mcp=grant-1']);
+  await page.getByRole('button', { name: 'take back control' }).click();
+  await expect(page.getByText(/MCP · reading/)).toBeVisible();
+  await page.getByRole('button', { name: 'pause sharing' }).click();
+  await expect(page.getByText(/sharing paused/)).toBeVisible();
+  await page.getByRole('button', { name: 'Revoke serial access' }).click();
+  await expect(page.locator('.sharing')).toHaveCount(0);
+  await expect(page.locator('.serial-rows')).toContainText('login:');
+  expect(host.actions).toEqual(['write', 'takeover', 'pause', 'stop']);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+});
+
+test('two tabs with standing approval answer a matching Read request only once', async ({ page, context }) => {
+  const host = await standIn(page, { standing: offer(), eligible: true, request: { target: serial } });
+  host.grant.state = '';
+  const second = await context.newPage();
+  await second.goto('/sessions');
+  await expect(second.getByText(/automatic serial access off/)).toBeVisible();
+  await allowSerial(page);
+  await expect(second.getByText(/until revoked/)).toBeVisible();
+  host.grant.state = 'pending';
+  await Promise.all([page.reload(), second.reload()]);
+  for (const tab of [page, second]) await expect(tab.getByText(/MCP · reading/)).toBeVisible();
+  expect(host.actions).toEqual(['read']);
+  expect(host.requests).toEqual([]);
+  await second.getByRole('button', { name: 'Revoke serial access' }).click();
+  await expect(page.getByText(/automatic serial access off/)).toBeVisible();
+  await expect.poll(() => host.actions).toEqual(['read', 'stop']);
+});
+
+test('a standing opening waits for a free tab and a changed policy requires fresh consent', async ({ page }) => {
+  const standing = offer();
+  const host = await standIn(page, { standing, eligible: true, request: { target: serial, opening: true, write: true } });
+  host.grant.state = '';
+  await allowSerial(page);
+  host.grant.state = 'pending';
+  await page.goto(consolePath + '/kvm');
+  await expect(page.locator('canvas.screen')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'review' })).toBeVisible();
+  expect(host.actions).toEqual([]);
+  expect(host.requests).toEqual(['machine=' + kvm]);
+  standing.policy = 'changed-fingerprint';
+  await page.goto('/sessions');
+  await expect(page.getByText(/automatic serial access off/)).toBeVisible();
+  expect(host.actions).toEqual([]);
+});
+
+test('a different conversation cannot use a browser approval for the same client and serial target', async ({ page }) => {
+  const host = await standIn(page, { standing: offer(), request: { target: serial, write: true } });
+  await allowSerial(page);
+  await page.reload();
+  await expect(page.getByText(/until revoked/)).toBeVisible();
+  await expect(page.getByText(/MCP · waiting for approval/)).toBeVisible();
+  await page.getByRole('button', { name: 'Revoke serial access' }).click();
+  await expect(page.getByText(/automatic serial access off/)).toBeVisible();
+  expect(host.actions).toEqual([]);
 });
 
 test('serial output is bounded, parses partial escapes and never treats terminal commands as browser actions', () => {

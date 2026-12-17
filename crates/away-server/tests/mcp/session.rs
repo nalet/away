@@ -14,9 +14,14 @@ const RULES: &str = r#"[{"client":"workshop","machine":"fin-app-02","channel":"r
 const SCOPES: &str = "away.read away.write away.open";
 
 fn config(rules: &str, endpoint: &str, secret: &str) -> Result<Option<Mcp>, String> {
+    configured(rules, endpoint, secret, None)
+}
+
+fn configured(rules: &str, endpoint: &str, secret: &str, standing: Option<&str>) -> Result<Option<Mcp>, String> {
     Mcp::read(
         |key| match key {
             "AWAY_MCP_CLIENTS" => Some(rules.into()),
+            "AWAY_MCP_STANDING" => standing.map(str::to_owned),
             "AWAY_MCP_GATEWAY" => Some(endpoint.into()),
             "AWAY_MCP_GATEWAY_SECRET_FILE" => Some("fixture".into()),
             _ => None,
@@ -44,23 +49,34 @@ fn jwt(world: &World, client: &str, scope: &str, subject: &str) -> String {
 }
 
 fn send(world: &World, token: &str, body: &str) -> Page {
-    Browser::default().send(
-        "POST",
-        &format!("{}/mcp", world.away),
-        &[("authorization", token), ("content-type", "application/json"), ("accept", "application/json, text/event-stream")],
-        body,
-    )
+    send_from(world, token, &[], body)
+}
+
+fn send_from(world: &World, token: &str, keys: &[&str], body: &str) -> Page {
+    let mut headers =
+        vec![("authorization", token), ("content-type", "application/json"), ("accept", "application/json, text/event-stream")];
+    headers.extend(keys.iter().map(|key| ("X-Away-Installation", *key)));
+    Browser::default().send("POST", &format!("{}/mcp", world.away), &headers, body)
 }
 
 fn invoke(world: &World, token: &str, name: &str, args: Json) -> Json {
-    let body = Json::object([
-        ("jsonrpc", "2.0".into()),
-        ("id", 1u64.into()),
-        ("method", "tools/call".into()),
-        ("params", Json::object([("name", name.into()), ("arguments", args)])),
-    ]);
-    let reply = send(world, token, &body.write()).says();
-    reply.get("result").and_then(|result| result.get("structuredContent")).unwrap_or_else(|| panic!("No result {reply:?}")).clone()
+    call(world, token, name, args, &[], None)
+}
+
+fn call(world: &World, token: &str, name: &str, args: Json, keys: &[&str], thread: Option<&str>) -> Json {
+    let mut params = vec![("name".into(), name.into()), ("arguments".into(), args)];
+    if let Some(thread) = thread {
+        params.push(("_meta".into(), Json::object([("threadId", thread.into())])));
+    }
+    let body =
+        Json::object([("jsonrpc", "2.0".into()), ("id", 1u64.into()), ("method", "tools/call".into()), ("params", Json::Object(params))]);
+    let response = send_from(world, token, keys, &body.write());
+    assert_eq!(response.status, 200);
+    let reply = response.says();
+    let result = reply.get("result").unwrap_or_else(|| panic!("No result {reply:?}"));
+    let content = result.get("structuredContent").expect("a tool result");
+    assert_eq!(result.get("isError").and_then(Json::flag), Some(content.get("error").is_some()));
+    content.clone()
 }
 
 #[test]
@@ -75,6 +91,183 @@ fn mcp_requires_valid_configuration() {
     assert!(config(&RULES.replace("workshop", "*"), endpoint, &secret).is_err());
     assert!(config(&RULES.replace("\"write\":true", "\"write\":false"), endpoint, &secret).is_err());
     assert!(config(RULES, endpoint, &secret).is_ok());
+}
+
+const SERIAL_RULES: &str = r#"[{"client":"workshop","machine":"build-01-serial","channel":"serial","write":true,"open":true},
+    {"client":"viewer","machine":"build-01-serial","channel":"serial","write":true,"open":true},
+    {"client":"viewer","machine":"fin-app-02","channel":"rdp"}]"#;
+const THREAD: &str = "11111111-1111-1111-1111-111111111111";
+// SHA-256 covers the literal 64 ASCII bytes of the fixture header.
+const INSTALLATION: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const KEY_HASH: &str = "a8ae6e6ee929abea3afcfc5258c8ccd6f85273e0d4626d26c7279f3250f77c8e";
+const SERIAL_FILES: &str = "machines:
+  - name: build-01-serial
+    kind: linux
+    address: controller.example
+    desktop: { over: serial }
+    console: build-01
+    pin: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    account: operator
+    input: [staff]
+    signs-in: { kept: serial-line }
+rules:
+  - name: open-line
+    who: [staff]
+    reaches: build-01-serial
+";
+
+fn standing() -> String {
+    Json::object([("client", "workshop".into()), ("subject", "7c1f".into()), ("thread", THREAD.into()), ("keySha256", KEY_HASH.into())])
+        .write()
+}
+
+fn serial_config(rules: &str, policy: &str) -> Result<Option<Mcp>, String> {
+    configured(rules, "http://127.0.0.1:9/internal/mcp", &"ab".repeat(32), Some(policy))
+}
+
+#[test]
+fn standing_requires_a_single_explicit_identity_and_only_serial_rules_with_open_and_write() {
+    let policy = standing();
+    assert!(serial_config(SERIAL_RULES, &policy).unwrap().is_some());
+    assert!(Mcp::read(|key| (key == "AWAY_MCP_STANDING").then(standing), |_| unreachable!()).is_err());
+    for invalid in [
+        String::from("{}"),
+        policy.replace("workshop", "unknown"),
+        policy.replace("7c1f", "*"),
+        policy.replace(THREAD, "another"),
+        policy.replace(KEY_HASH, &KEY_HASH.to_uppercase()),
+        policy.replace(KEY_HASH, "ab"),
+        policy.replace("keySha256", "key"),
+        policy.replace('}', r#","extra":true}"#),
+    ] {
+        assert!(serial_config(SERIAL_RULES, &invalid).is_err());
+    }
+    for invalid in [
+        SERIAL_RULES.replacen(r#""channel":"serial""#, r#""channel":"kvm""#, 1),
+        SERIAL_RULES.replacen(r#","open":true"#, "", 1),
+        SERIAL_RULES.replacen(r#","write":true,"open":true"#, "", 1),
+        SERIAL_RULES.replace(r#""viewer","machine":"fin-app-02""#, r#""workshop","machine":"fin-app-02""#),
+    ] {
+        assert!(serial_config(&invalid, &policy).is_err());
+    }
+}
+
+#[test]
+fn standing_binds_every_rpc_to_the_installation_and_every_tool_to_the_thread() {
+    let world = world_with(|told| told.mcp = serial_config(SERIAL_RULES, &standing()).unwrap());
+    let token = jwt(&world, "workshop", SCOPES, "7c1f");
+    let list = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
+    let key = [INSTALLATION];
+    for body in [list, r#"{"jsonrpc":"2.0","id":2,"method":"initialize"}"#, r#"{"jsonrpc":"2.0","id":3,"method":"tools/call"}"#] {
+        assert_eq!(send(&world, &token, body).status, 401);
+    }
+    for invalid in [KEY_HASH.to_owned(), INSTALLATION.to_uppercase(), "aa".repeat(32), "ff".repeat(31)] {
+        assert_eq!(send_from(&world, &token, &[&invalid], list).status, 401);
+    }
+    assert_eq!(send_from(&world, &token, &[INSTALLATION, INSTALLATION], list).status, 401);
+    for invalid in [jwt(&world, "workshop", SCOPES, "9d2e"), jwt(&world, "workshop", "away.write", "7c1f"), "Bearer invalid".into()] {
+        assert_eq!(send_from(&world, &invalid, &key, list).status, 401);
+    }
+    assert!(send_from(&world, &token, &key, list).says().write().contains("\"open_session\""));
+    let read = jwt(&world, "workshop", "away.read", "7c1f");
+    let tools = send_from(&world, &read, &key, list).says().write();
+    assert!(!tools.contains("\"open_session\"") && !tools.contains("\"name\":\"write\""));
+
+    for name in ["list_targets", "list_sessions", "attach_session", "open_session", "observe", "write", "disconnect"] {
+        for thread in [None, Some("11111111-1111-1111-1111-111111111112")] {
+            let denied = call(&world, &token, name, Json::object([]), &key, thread);
+            assert_eq!(denied.text_of("error"), Some("refused"), "{name}");
+        }
+    }
+    // Putting the correct thread inside the arguments cannot replace params._meta.
+    let misplaced = call(&world, &token, "list_targets", Json::object([("threadId", THREAD.into())]), &key, None);
+    assert_eq!(misplaced.text_of("error"), Some("refused"));
+    let accepted = call(&world, &token, "list_targets", Json::object([]), &key, Some(THREAD));
+    assert_eq!(accepted.text_of("error"), Some("audit-unavailable"));
+    // Other clients keep their ordinary authentication and consent path.
+    let other = jwt(&world, "viewer", "away.read", "9d2e");
+    assert_eq!(invoke(&world, &other, "list_targets", Json::object([])).text_of("error"), Some("audit-unavailable"));
+    assert!(world.lines.kept().iter().all(|line| !line.contains(INSTALLATION) && !line.contains(THREAD) && !line.contains(&token)));
+}
+
+#[test]
+fn only_the_signed_in_person_with_serial_access_gets_the_opaque_standing_policy() {
+    let files = Folder::with("mcp-standing", &[("machines.yaml", SERIAL_FILES)]);
+    let world = world_with(|told| {
+        told.files = Some(files.0.clone());
+        told.mcp = serial_config(SERIAL_RULES, &standing()).unwrap();
+    });
+    let url = format!("{}/api/mcp", world.away);
+    let mut browser = Browser::default();
+    assert_eq!(browser.get(&url).status, 401);
+    browser.sign_in(&world, "/");
+    let page = browser.get(&url).says();
+    let policy = page.get("standing").expect("standing access for the owner");
+    assert_eq!(policy.text_of("client"), Some("workshop"));
+    assert_eq!(policy.get("machines"), Some(&Json::List(vec!["build-01-serial".into()])));
+    assert!(!policy.text_of("policy").unwrap().is_empty());
+    assert_eq!(browser.get(&url).says().get("standing"), Some(policy));
+    for private in [INSTALLATION, KEY_HASH, THREAD, "controller.example", "serial-line", "\"7c1f\""] {
+        assert!(!page.write().contains(private));
+    }
+    // Same machine access with another subject, then the right subject without its group.
+    for person in [away_server::stand_in::person(), Json::object([("sub", "7c1f".into()), ("name", "Sam".into())])] {
+        world.service.signs_in(person);
+        let mut other = Browser::default();
+        other.sign_in(&world, "/");
+        assert!(other.get(&url).says().get("standing").is_none());
+    }
+}
+
+#[test]
+fn standing_requests_stay_pending_until_the_matching_browser_accepts() {
+    let Some(database) = a_database_of_its_own() else { return };
+    let files = Folder::with("mcp-standing-approval", &[("machines.yaml", SERIAL_FILES)]);
+    let world = world_with(|told| {
+        told.files = Some(files.0.clone());
+        told.mcp = serial_config(SERIAL_RULES, &standing()).unwrap();
+        told.database = Some(database.clone());
+    });
+    until("the database is reached", || world.lines.kept().iter().any(|line| line.contains("the database is reached, and in shape")));
+    let mut browser = Browser::default();
+    browser.sign_in(&world, "/");
+    let token = jwt(&world, "workshop", SCOPES, "7c1f");
+    let open = Json::object([("target", "build-01-serial".into()), ("channel", "serial".into()), ("request_id", 1u64.into())]);
+    let request = |token: &str| call(&world, token, "open_session", open.clone(), &[INSTALLATION], Some(THREAD));
+    assert_eq!(request(&jwt(&world, "workshop", "away.read away.write", "7c1f")).text_of("error"), Some("refused"));
+    let pending = request(&token);
+    assert_eq!(pending.text_of("state"), Some("pending"));
+    let handle = pending.text_of("handle").unwrap();
+    // A normal client asking for exactly the same machine still needs its own consent.
+    let ordinary = invoke(&world, &jwt(&world, "viewer", SCOPES, "7c1f"), "open_session", open);
+    assert_eq!(ordinary.text_of("state"), Some("pending"));
+    let url = format!("{}/api/mcp", world.away);
+    let page = browser.get(&url).says();
+    let grants = page.get("grants").and_then(Json::list).unwrap();
+    assert_eq!(grants.len(), 2);
+    let marked = grants.iter().find(|g| g.text_of("id") == Some(handle)).unwrap();
+    assert_eq!(marked.text_of("state"), Some("pending"));
+    assert_eq!(marked.get("standing"), Some(&Json::Flag(true)));
+    let other = grants.iter().find(|g| g.text_of("id") == ordinary.text_of("handle")).unwrap();
+    assert!(other.get("standing").is_none());
+
+    let approve = format!("{url}?id={handle}&action=write");
+    let headers = [(FROM_AWAYS_PAGE, "1")];
+    assert_eq!(browser.ask("POST", &approve, &[]).status, 403);
+    world.service.signs_in(away_server::stand_in::person());
+    let mut foreign = Browser::default();
+    foreign.sign_in(&world, "/");
+    assert_eq!(foreign.ask("POST", &approve, &headers).status, 404);
+    assert_eq!(browser.ask("POST", &approve, &headers).status, 200);
+    let page = browser.get(&url).says();
+    let grants = page.get("grants").and_then(Json::list).unwrap();
+    assert_eq!(grants.iter().find(|g| g.text_of("id") == Some(handle)).unwrap().text_of("state"), Some("control"));
+    assert_eq!(grants.iter().find(|g| g.text_of("client") == Some("viewer")).unwrap().text_of("state"), Some("pending"));
+    for (_, _, data) in records(&database) {
+        for private in [INSTALLATION, KEY_HASH, THREAD] {
+            assert!(!data.write().contains(private));
+        }
+    }
 }
 
 #[test]

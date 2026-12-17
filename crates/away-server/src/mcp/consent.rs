@@ -70,8 +70,14 @@ impl GettingIn {
         };
         let sign_in = cookie(request, SIGNED_IN).unwrap_or_default();
         if request.method() == Method::GET {
-            let grants = mcp.grants().values().filter(|g| g.browser(&person, sign_in)).map(Grant::visible).collect();
-            return json(Json::object([("enabled", true.into()), ("grants", Json::List(grants))]));
+            let policy = mcp.settings.standing.as_ref().and_then(|s| s.policy(self, mcp, &person));
+            let standing = policy.as_ref().and_then(|p| p.text_of("client"));
+            let grants = mcp.grants().values().filter(|g| g.browser(&person, sign_in)).map(|g| g.visible(standing)).collect();
+            let mut fields = vec![("enabled".to_owned(), true.into()), ("grants".to_owned(), Json::List(grants))];
+            if let Some(p) = policy {
+                fields.push(("standing".to_owned(), p));
+            }
+            return json(Json::Object(fields));
         }
         if request.method() != Method::POST {
             return plain(StatusCode::METHOD_NOT_ALLOWED, "Use GET or POST.\n");

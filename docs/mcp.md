@@ -182,3 +182,41 @@ whether anything else is needed. Never replay a key automatically.
 - An installation that signs in with opaque access tokens or uses a
   different issuer for the client needs a compatible JWT configuration
   before enabling this feature.
+
+## Standing approval for one Codex conversation
+
+An installation can let one person remember approval on one browser for a
+dedicated serial client. All rules for this client must be for serial
+channels with both `open` and `write`. No other client gets this permission.
+The ordinary browser flow remains the default.
+
+Configure `mcp.standing` alongside `mcp.clients`. The four fields are
+`client` (the dedicated OAuth client ID), `subject` (the person's exact
+sign-in subject), `thread` (the lower-case UUID of the Codex conversation)
+and `keySha256` (the lower-case SHA-256 of the 64 ASCII hex characters of a
+fresh 32-byte random installation key, with no newline). Keep the key in
+the local credential store. Configure Codex's `http_headers_helper` to
+return it as the `X-Away-Installation` header to the resource origin.
+Never put the raw key in a chart, repository, tool argument or model prompt.
+
+Every call from this client requires its normal signed access token, subject
+and installation proof. Every tool call also requires the matching
+`params._meta.threadId` from Codex. An ID supplied in tool arguments has
+no effect. The conversation ID is client metadata. It distinguishes Codex
+conversations but cannot protect against software controlling the local
+account with access to both credentials. Protect the Mac accordingly.
+
+Open **Sessions** in Away, check the serial targets and enable the browser
+permission. Keep an eligible signed-in Away tab open. This browser can now
+accept matching requests without a new confirmation. Individual connections
+still expire and the client can request another. Taking back control and
+pausing still work. Revoke the browser permission in Away to end automatic
+approval. Removing or changing the installation policy invalidates the
+remembered choice. To disable the client everywhere, remove its rules,
+revoke its OAuth sessions and remove the installation key.
+
+Where the identity service supports renewable access, an operator may also
+enable the optional `offline_access` scope for this dedicated client. The
+access token itself should remain short-lived. Renewal does not extend a
+session grant or replace the browser sign-in. A direct KVM link opens the
+controller independently and never exposes its browser tab to MCP.

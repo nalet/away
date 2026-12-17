@@ -234,7 +234,16 @@ impl GettingIn {
                     return error(id, StatusCode::OK, -32602, "Unknown tool", Json::Null);
                 }
                 let args = params.get("arguments").cloned().unwrap_or_else(empty);
-                result(self.call_tool(mcp, d, name, &args).await)
+                if let Some(standing) = mcp.settings.standing.as_ref().filter(|s| s.client == d.client) {
+                    if params.get("_meta").and_then(|meta| meta.text_of("threadId")) != Some(standing.thread.as_str()) {
+                        let _ = self.audit_mcp(&d.person, &d.client, None, name, "refused").await;
+                        result(Err("refused"))
+                    } else {
+                        result(self.call_tool(mcp, d, name, &args).await)
+                    }
+                } else {
+                    result(self.call_tool(mcp, d, name, &args).await)
+                }
             }
             _ => return error(id, if modern { StatusCode::NOT_FOUND } else { StatusCode::OK }, -32601, "Method not found", Json::Null),
         };

@@ -13,9 +13,9 @@ import type { Part, Who } from './who';
 
 export function Sessions({ go }: { go: (to: string) => void }) {
   const left = useLeftRunning();
-  const { grants } = useSharing();
-  if (left === null && !grants.length) return <div className="fill" aria-busy="true" />;
-  if (!left?.length && !grants.length) {
+  const { grants, permission } = useSharing();
+  if (left === null && !grants.length && !permission) return <div className="fill" aria-busy="true" />;
+  if (!left?.length && !grants.length && !permission) {
     return (
       <div className="fill">
         <h1 className="unseen">{texts.views.sessions}</h1>
@@ -26,9 +26,10 @@ export function Sessions({ go }: { go: (to: string) => void }) {
   return (
     <div className="pg wide">
       <h1 className="unseen">{texts.views.sessions}</h1>
-      {grants.length > 0 && (
+      {(grants.length > 0 || permission) && (
         <section className="grp" aria-labelledby="shared">
           <h2 className="gh" id="shared">{texts.sharing.title}</h2>
+          {permission}
           {grants.map((grant) => <GrantLine key={grant.id} grant={grant} />)}
         </section>
       )}

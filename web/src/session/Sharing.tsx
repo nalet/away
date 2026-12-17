@@ -1,11 +1,11 @@
-// A grant belongs to one person, client and session. Requesting it never
-// opens a machine. The only path to a new opening is the person's confirmation.
+// A grant belongs to one person, client and session. The person confirms
+// each request or opts this browser into a specific serial policy.
 import { Banner, Button, Checkbox, Field, Modal, Select } from '@nalet/design-system';
 import { Eye, Keyboard, Pause, Unlink } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { consoleOf, desktopOf, programOf } from '../place';
+import { consoleOf, desktopOf, programOf, viewAt } from '../place';
 import { groupedConsoles } from '../machines';
 import type { Machine } from '../machines';
 import { texts } from '../texts';
@@ -17,19 +17,25 @@ type Grant = {
   client: string;
   session?: string;
   opening: boolean;
+  standing?: boolean;
   program?: string;
   write: boolean;
   state: 'pending' | 'reading' | 'control' | 'paused';
   expires: number;
 };
 
+type Standing = { client: string; machines: string[]; policy: string };
+type Status = { enabled: boolean; grants: Grant[]; standing?: Standing };
+
 type Action = 'decline' | 'read' | 'write' | 'control' | 'takeover' | 'pause' | 'resume' | 'stop';
-type Act = (grant: Grant, action: Action, seconds?: number) => Promise<boolean>;
+type Act = (grant: Grant, action: Action, seconds?: number, automatic?: () => boolean) => Promise<boolean>;
 
 const t = texts.sharing;
 const SharingContext = createContext<{
   grants: Grant[];
   stale: boolean;
+  permission?: ReactNode;
+  automatic?: boolean;
   act: Act;
   review: (id: string) => void;
   bound: (id: string, session: string) => void;
@@ -38,6 +44,48 @@ const SharingContext = createContext<{
 
 export const useSharing = () => useContext(SharingContext);
 
+// Only the server's opaque policy fingerprint is persisted. It binds the
+// signed-in person, delegated client, thread and exact serial targets.
+const preference = 'away.serial.approval';
+function remembered(): string | null {
+  try { return window.localStorage.getItem(preference); } catch { return null; }
+}
+
+async function status(signal?: AbortSignal): Promise<Status> {
+  const timeout = AbortSignal.timeout(8000);
+  const answer = await fetch('/api/mcp', {
+    cache: 'no-store', headers: { accept: 'application/json' }, signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+  if (!answer.ok) throw Error();
+  return answer.json();
+}
+
+async function change(id: string, action: Action, seconds?: number) {
+  const params = new URLSearchParams({ id, action });
+  if (seconds) params.set('seconds', String(seconds));
+  const answer = await fetch(`/api/mcp?${params}`, { method: 'POST', headers: { 'x-away': '1' }, signal: AbortSignal.timeout(8000) });
+  if (!answer.ok) throw Error();
+}
+
+function matches(grant: Grant, policy: Standing) {
+  return grant.standing === true && grant.channel === 'serial' && !grant.program
+    && grant.client === policy.client && policy.machines.includes(grant.machine);
+}
+
+function availableTab() {
+  const view = viewAt(location.pathname);
+  return (view === 'home' || view === 'sessions' || view === 'machines' || view === 'programs')
+    && !document.querySelector('dialog[open], [aria-modal="true"]');
+}
+
+function eligible(grant: Grant, policy: Standing, grants: Grant[]) {
+  if (grant.state !== 'pending' || grant.expires * 1000 <= Date.now() || !matches(grant, policy)) return false;
+  if (grant.opening ? (!grant.write || grant.session || !availableTab()) : !grant.session) return false;
+  // A new request cannot undo a pause or a takeover on an existing grant.
+  return !grants.some((other) => other.state !== 'pending' && other.channel === 'serial'
+    && other.machine === grant.machine && (other.client === grant.client || other.state === 'paused'));
+}
+
 async function destination(grant: Grant): Promise<string> {
   const { channel, machine, program } = grant;
   if (channel === 'rdp' || channel === 'vnc') return desktopOf(machine);
@@ -45,7 +93,7 @@ async function destination(grant: Grant): Promise<string> {
   if (channel === 'kvm' || channel === 'serial') {
     // Use the public label for navigation. The server checks the original entry
     // again when it binds the grant to the ticket.
-    const response = await fetch('/api/machines', { cache: 'no-store' });
+    const response = await fetch('/api/machines', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw Error();
     const { machines } = (await response.json()) as { machines: Machine[] };
     const target = groupedConsoles(machines).find((one) => one.channels?.[channel]?.name === machine);
@@ -60,6 +108,12 @@ export function Sharing({ name, go, children }: {
   children: ReactNode;
 }) {
   const [grants, setGrants] = useState<Grant[]>([]);
+  const [standing, setStanding] = useState<Standing>();
+  const [saved, setSaved] = useState(remembered);
+  const [reviewing, setReviewing] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState(false);
+  const automatic = !!standing?.policy && saved === standing.policy;
+  const tried = useRef(new Set<string>());
   const [asked, setAsked] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [error, setError] = useState(false);
@@ -72,21 +126,28 @@ export function Sharing({ name, go, children }: {
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; };
+    const sync = (event: StorageEvent) => {
+      if (!event.key || event.key === preference) {
+        setSaved(remembered());
+        setRefresh((n) => n + 1);
+      }
+    };
+    window.addEventListener('storage', sync);
+    return () => { alive.current = false; window.removeEventListener('storage', sync); };
   }, []);
   useEffect(() => {
     const stop = new AbortController();
     let next = 0;
     const poll = async () => {
       try {
-        const answer = await fetch('/api/mcp', {
-          cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.any([stop.signal, AbortSignal.timeout(8000)]),
-        });
-        if (!answer.ok) throw Error();
-        const data = (await answer.json()) as { enabled: boolean; grants: Grant[] };
+        const data = await status(stop.signal);
         if (stop.signal.aborted) return;
         setStale(false);
+        setStanding(data.enabled && data.standing?.policy && data.standing.machines.length ? data.standing : undefined);
         setGrants(data.enabled ? data.grants : []);
+        for (const id of tried.current) {
+          if (!data.grants.some((one) => one.id === id && one.state === 'pending')) tried.current.delete(id);
+        }
         if (!data.enabled) return;
       } catch {
         if (stop.signal.aborted) return;
@@ -102,18 +163,21 @@ export function Sharing({ name, go, children }: {
     };
   }, [refresh]);
 
-  const act: Act = useCallback(async (grant, action, seconds) => {
+  const act: Act = useCallback(async (grant, action, seconds, stillAllowed) => {
     if (working.current.has(grant.id)) return false;
     working.current.add(grant.id);
     setError(false);
     try {
       const opens = action === 'write' && grant.opening;
       const path = opens ? await destination(grant) : null;
-      if (!alive.current) return false;
-      const params = new URLSearchParams({ id: grant.id, action });
-      if (seconds) params.set('seconds', String(seconds));
-      const answer = await fetch(`/api/mcp?${params}`, { method: 'POST', headers: { 'x-away': '1' }, signal: AbortSignal.timeout(8000) });
-      if (!answer.ok) throw Error();
+      if (!alive.current || (stillAllowed && !stillAllowed())) return false;
+      await change(grant.id, action, seconds);
+      // Recheck after the network round trip. A person may have started a
+      // session in this tab or revoked approval in another while we waited.
+      if (stillAllowed && (!alive.current || !stillAllowed())) {
+        await change(grant.id, 'stop');
+        return false;
+      }
       if (path && alive.current) go(path, false, grant.id);
       return true;
     } catch {
@@ -124,6 +188,67 @@ export function Sharing({ name, go, children }: {
       setRefresh((n) => n + 1);
     }
   }, [go]);
+
+  // One tab at a time checks the current request with Away, then responds.
+  // A queued copy of an old poll must never issue another grant or ticket.
+  const blocked = useRef(false);
+  blocked.current = stale || !!selected || reviewing !== null || revoking || !automatic;
+  const path = location.pathname;
+  useEffect(() => {
+    if (!standing || blocked.current || !navigator.locks) return;
+    const one = grants.find((g) => !tried.current.has(g.id) && eligible(g, standing, grants));
+    if (!one) return;
+    const permitted = () => alive.current && !blocked.current && remembered() === standing.policy
+      && (!one.opening || (location.pathname === path && availableTab()));
+    void navigator.locks.request(preference, { ifAvailable: true }, async (lock) => {
+      if (!lock || !permitted() || tried.current.has(one.id)) return;
+      const fresh = await status();
+      const rule = fresh.standing;
+      const request = fresh.grants.find((g) => g.id === one.id);
+      if (!permitted() || !fresh.enabled || !rule || rule.policy !== standing.policy || !request
+        || request.session !== one.session || request.opening !== one.opening || request.write !== one.write
+        || request.machine !== one.machine || request.client !== one.client || !eligible(request, rule, fresh.grants)) return;
+      tried.current.add(one.id);
+      await act(request, request.write ? 'write' : 'read', 600, permitted);
+    }).catch(() => setError(true));
+  }, [act, automatic, grants, path, reviewing, selected, stale, standing, revoking]);
+
+  const allow = () => {
+    if (!standing || reviewing !== standing.policy || stale || !navigator.locks) return;
+    try {
+      window.localStorage.setItem(preference, standing.policy);
+      setSaved(standing.policy);
+      setReviewing(null);
+      setError(false);
+    } catch {
+      setError(true);
+    }
+  };
+  const revoke = async () => {
+    if (!standing || revoking) return;
+    setRevoking(true);
+    setError(false);
+    try {
+      // Clear first. Even an unavailable server must not leave this browser
+      // authorised for more requests. Stop matching active grants afterwards.
+      if (remembered() === standing.policy) window.localStorage.removeItem(preference);
+      setSaved(null);
+      setReviewing(null);
+      const stop = async () => {
+        const fresh = await status().catch(() => null);
+        const active = (fresh?.grants ?? current.current).filter((g) => g.state !== 'pending' && matches(g, standing));
+        const results = await Promise.allSettled(active.map((g) => change(g.id, 'stop')));
+        if (!fresh || results.some((r) => r.status === 'rejected')) setError(true);
+      };
+      if (navigator.locks) await navigator.locks.request(preference, stop);
+      else await stop();
+    } catch {
+      setError(true);
+    } finally {
+      setRevoking(false);
+      setRefresh((n) => n + 1);
+    }
+  };
 
   // An opening is bound only when the server hands out its ticket. Refresh
   // immediately so the person sees the controlling client on the first picture.
@@ -139,17 +264,44 @@ export function Sharing({ name, go, children }: {
       if (grant.state === 'control' && grant.session && sessions.includes(grant.session)) void act(grant, 'takeover');
     }
   }, [act]);
+  const permission = standing && (
+    <div className="serial-approval">
+      <span><bdi>{standing.client}</bdi> · {automatic ? t.untilRevoked : t.approvalOff}</span>
+      <Button size="sm" onClick={() => { setError(false); setReviewing(standing.policy); }}>{t.approvals}</Button>
+      {automatic && <Button size="sm" disabled={revoking} onClick={() => void revoke()}>{t.revoke}</Button>}
+    </div>
+  );
   return (
-    <SharingContext.Provider value={{ grants, stale, act, review: setAsked, bound, reclaim }}>
+    <SharingContext.Provider value={{ grants, stale, act, review: setAsked, bound, reclaim, permission, automatic }}>
       {children}
-      {pending[0] && !selected && (
+      {standing && reviewing === standing.policy && (
+        <Modal open title={t.approvals} onClose={() => setReviewing(null)} footer={<>
+          <Button variant="ghost" onClick={() => setReviewing(null)}>{t.cancel}</Button>
+          {automatic ? <Button disabled={revoking} onClick={() => void revoke()}>{t.revoke}</Button>
+            : <Button variant="primary" disabled={stale || revoking || !navigator.locks} onClick={allow}>{t.allowBrowser}</Button>}
+        </>}>
+          <div className="share-grant">
+            <p>{t.approves}</p>
+            <dl className="facts">
+              <dt>{t.client}</dt><dd><bdi>{standing.client}</bdi></dd>
+              <dt>{t.as}</dt><dd><bdi>{name}</bdi></dd>
+              <dt>{t.targets}</dt><dd>{standing.machines.map((machine) => <div key={machine}><bdi>{machine}</bdi></div>)}</dd>
+            </dl>
+            <p>{t.renew}</p>
+            <p>{t.remember}</p>
+            {!navigator.locks && <p role="alert">{t.unsupported}</p>}
+            {(error || stale) && <p role="alert">{t.failed}</p>}
+          </div>
+        </Modal>
+      )}
+      {pending[0] && !selected && !reviewing && (
         <div className="share-request" role="status">
           <span>{t.asks(pending[0].client, pending[0].machine)}</span>
           <Button size="sm" onClick={() => setAsked(pending[0]!.id)}>{t.review}</Button>
         </div>
       )}
       {selected && <Request key={selected.id} grant={selected} name={name} close={() => setAsked(null)} error={error} />}
-      {error && !selected && <div className="share-failure"><Banner state="error">{t.failed}</Banner><Button size="sm" onClick={() => setError(false)}>{t.dismiss}</Button></div>}
+      {error && !selected && !reviewing && <div className="share-failure"><Banner state="error">{t.failed}</Banner><Button size="sm" onClick={() => setError(false)}>{t.dismiss}</Button></div>}
     </SharingContext.Provider>
   );
 }
@@ -228,7 +380,7 @@ export function GrantLine({ grant }: { grant: Grant }) {
 // Keep the client visible outside the machine's pixels. The canvas, pointer
 // mapping and the touchpad all use the remaining room even on a phone.
 export function Presence({ sessions }: { sessions: string[] }) {
-  const { grants } = useSharing();
+  const { grants, permission, automatic } = useSharing();
   const footer = useRef<HTMLDivElement>(null);
   const visible = grants.filter((grant) => grant.state !== 'pending' && grant.session && sessions.includes(grant.session));
   useLayoutEffect(() => {
@@ -243,7 +395,12 @@ export function Presence({ sessions }: { sessions: string[] }) {
       observer.disconnect();
       root.style.removeProperty('--share-height');
     };
-  }, [visible.length]);
-  if (!visible.length) return null;
-  return <div className="sharing" ref={footer}>{visible.map((grant) => <GrantLine key={grant.id} grant={grant} />)}</div>;
+  }, [visible.length, automatic]);
+  if (!visible.length && !automatic) return null;
+  return (
+    <div className="sharing" ref={footer}>
+      {visible.map((grant) => <GrantLine key={grant.id} grant={grant} />)}
+      {automatic && permission}
+    </div>
+  );
 }

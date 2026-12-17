@@ -83,3 +83,8 @@
   .grant-line { padding: 8px 10px; }
   .grant-actions { gap: 4px; }
 }
+
+.serial-approval { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); }
+.serial-approval > span { flex: 1 0 min(240px, 100%); color: var(--fg-2); font-size: 13px; overflow-wrap: anywhere; }
+.serial-approval bdi { font: 500 13px/1.4 var(--ff-mono); color: var(--fg); }
+.sharing .serial-approval { padding: 6px 16px; border-width: 1px 0 0; }
