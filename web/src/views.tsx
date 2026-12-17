@@ -4,6 +4,7 @@ import { Button, Card, Code, Divider, EmptyState, Input, Table } from '@nalet/de
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { GrantLine, useSharing } from './session/Sharing';
 import { LeftRunning, useLeftRunning } from './LeftRunning';
 import { ABOUT, addressOf, inPlace } from './place';
 import { texts } from './texts';
@@ -12,8 +13,9 @@ import type { Part, Who } from './who';
 
 export function Sessions({ go }: { go: (to: string) => void }) {
   const left = useLeftRunning();
-  if (left === null) return <div className="fill" aria-busy="true" />;
-  if (left.length === 0) {
+  const { grants } = useSharing();
+  if (left === null && !grants.length) return <div className="fill" aria-busy="true" />;
+  if (!left?.length && !grants.length) {
     return (
       <div className="fill">
         <h1 className="unseen">{texts.views.sessions}</h1>
@@ -24,7 +26,13 @@ export function Sessions({ go }: { go: (to: string) => void }) {
   return (
     <div className="pg wide">
       <h1 className="unseen">{texts.views.sessions}</h1>
-      <LeftRunning left={left} go={go} />
+      {grants.length > 0 && (
+        <section className="grp" aria-labelledby="shared">
+          <h2 className="gh" id="shared">{texts.sharing.title}</h2>
+          {grants.map((grant) => <GrantLine key={grant.id} grant={grant} />)}
+        </section>
+      )}
+      <LeftRunning left={left ?? []} go={go} />
     </div>
   );
 }

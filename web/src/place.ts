@@ -26,6 +26,22 @@ export function viewAt(path: string): View | null {
   return found ?? null;
 }
 
+export type ConsoleView = 'kvm' | 'serial' | 'both';
+
+export function consoleOf(name: string, view: ConsoleView = 'both'): string {
+  return `/machines/${encodeURIComponent(name)}/console${view === 'both' ? '' : `/${view}`}`;
+}
+
+export function consoleAt(path: string): { machine: string; view: ConsoleView } | null {
+  const [, machine, channel] = /^\/machines\/([^/]+)\/console(?:\/(kvm|serial))?$/.exec(path) ?? [];
+  if (!machine) return null;
+  try {
+    return { machine: decodeURIComponent(machine), view: channel === 'kvm' || channel === 'serial' ? channel : 'both' };
+  } catch {
+    return null;
+  }
+}
+
 // Where a machine's desktop is open.
 export function desktopOf(name: string, method?: string): string {
   return `/machines/${encodeURIComponent(name)}/desktop${method ? `/${encodeURIComponent(method)}` : ''}`;
@@ -61,6 +77,8 @@ export function sessionAt(path: string): { machine: string; apps: boolean; metho
 export interface Place {
   path: string;
   starts: string | null;
+  // A single opening approved in this tab. A link or reload cannot reuse it.
+  opening?: string;
 }
 
 // The place as the browser has it. An address that names a program, and the one that
@@ -101,17 +119,17 @@ export function comeBackTo(place: Place): string {
 
 // Where the browser is, and the way to another place. Going instead leaves no step for
 // the back button to come back to.
-export function usePlace(): [Place, (to: string, instead?: boolean) => void] {
+export function usePlace(): [Place, (to: string, instead?: boolean, opening?: string) => void] {
   const [place, setPlace] = useState(here);
   useEffect(() => {
     const moved = () => setPlace(here());
     window.addEventListener('popstate', moved);
     return () => window.removeEventListener('popstate', moved);
   }, []);
-  const go = useCallback((to: string, instead?: boolean) => {
+  const go = useCallback((to: string, instead?: boolean, opening?: string) => {
     if (instead) window.history.replaceState(null, '', to);
     else window.history.pushState(null, '', to);
-    setPlace(here());
+    setPlace({ ...here(), opening });
   }, []);
   return [place, go];
 }

@@ -10,7 +10,7 @@
 
 COMMIT := $(shell git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
 
-.PHONY: all pages build test test-pages check image clean
+.PHONY: all pages build test test-pages check image viewer clean
 
 all: build
 
@@ -34,7 +34,10 @@ check: pages
 	python3 scripts/contents.py --parts crates/away-server/built-from.json --check
 	cargo fmt --all --check
 	cargo clippy --all-targets --locked -- -D warnings
-	helm lint chart
+	bash chart/tests/console.sh
+
+viewer:
+	docker build --tag away-ami:dev adapters/ami
 
 image:
 	docker build --build-arg AWAY_COMMIT=$(COMMIT) --tag away:dev .

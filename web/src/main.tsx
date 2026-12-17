@@ -10,6 +10,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import '@nalet/design-system/tokens.css';
 import '@nalet/design-system/styles.css';
 import './away.css';
+import './session/console.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

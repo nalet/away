@@ -123,6 +123,12 @@ impl SignInService {
         self.address.clone()
     }
 
+    /// A signed access token with claims chosen by a test, checked over the
+    /// same discovery and key endpoints as a browser's sign-in.
+    pub fn access_token(&self, claims: &Json) -> String {
+        self.inner().signer.sign(claims)
+    }
+
     /// Who it signs in from now on, and says at every renewal.
     pub fn signs_in(&self, says: Json) {
         self.inner().says = says;

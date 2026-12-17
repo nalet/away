@@ -1,0 +1,7 @@
+{
+  "name": "away-ami-viewer",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test", "start": "node viewer.js" },
+  "dependencies": { "playwright-core": "1.66.0", "ws": "8.23.3" }
+}

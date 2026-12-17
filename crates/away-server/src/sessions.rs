@@ -17,6 +17,11 @@ pub const TICKET_GOOD_FOR: u64 = 60;
 /// A session somebody asked for, until the gateway takes it over.
 #[derive(Clone, Debug)]
 pub struct Asked {
+    /// Console policy bound to this session.
+    pub console: Option<crate::register::Console>,
+    /// Permission to send input at admission.
+    pub input: bool,
+
     /// What names the session: the key of the record that it was asked for.
     pub session: String,
     /// Who asked.
@@ -66,6 +71,12 @@ pub fn way_of_signing_in(restricted_admin: bool, themselves: bool, kept: Option<
 /// A session the gateway took over.
 #[derive(Clone, Debug)]
 pub struct Running {
+    /// Console policy bound to this session.
+    pub console: Option<crate::register::Console>,
+    /// Permission to send input at admission.
+    pub input: bool,
+    /// Channel fixed at admission.
+    pub over: crate::register::Over,
     /// The destination and mode fixed when the session was admitted.
     pub address: String,
     /// The original RDP port.
@@ -126,6 +137,9 @@ impl Sessions {
             return None;
         }
         let running = Running {
+            over: asked.over,
+            console: asked.console.clone(),
+            input: asked.input,
             address: asked.address.clone(),
             port: asked.port,
             served_by: asked.served_by.clone(),
@@ -148,6 +162,14 @@ impl Sessions {
         self.running.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get(session).cloned()
     }
 
+    /// Sessions of one sign-in service subject only, in stable order.
+    pub(crate) fn running_for(&self, subject: &str) -> Vec<(String, Running)> {
+        let all = self.running.lock().unwrap_or_else(|p| p.into_inner());
+        let mut found: Vec<_> = all.iter().filter(|(_, s)| s.person.subject == subject).map(|(id, s)| (id.clone(), s.clone())).collect();
+        found.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        found
+    }
+
     /// Takes a session off the ones that run, as it ends.
     pub fn end(&self, session: &str) -> Option<Running> {
         self.running.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(session)
@@ -165,6 +187,8 @@ mod tests {
 
     fn asked(at: u64) -> Asked {
         Asked {
+            console: None,
+            input: true,
             session: "5e55".to_string(),
             person: Person {
                 subject: "7c1f".to_string(),

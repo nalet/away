@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Frame } from './Frame';
 import { Failed, Gate, NotSetUp, Unreached } from './Gate';
 import { pageOf } from './machines';
-import { comeBackTo, sessionAt, usePlace } from './place';
+import { comeBackTo, consoleAt, sessionAt, usePlace } from './place';
 import { Session } from './session/Session';
+import { PhysicalConsole } from './session/Console';
+import { Sharing } from './session/Sharing';
 import { askWho, signInAt, signOut } from './who';
 import type { Who } from './who';
 
@@ -59,19 +61,26 @@ export function App() {
   const frame = (at: string) => <Frame who={who} path={at} go={go} signOut={leave} signInAgain={() => window.location.assign(signInAt(here))} />;
   // a session has the whole window: no bar and no rail of Away's around it
   const session = sessionAt(path);
-  if (session !== null && !who.ran_out) {
-    return (
-      <Session
-        key={path}
-        name={session.machine}
-        apps={session.apps}
-        starts={session.apps ? place.starts : null}
-        method={session.method}
-        go={go}
-        contact={who.contact}
-        showMachine={() => frame(pageOf(session.machine))}
-      />
-    );
-  }
-  return frame(path);
+  const physical = consoleAt(path);
+  if (who.ran_out) return frame(path);
+  const key = path + (place.opening ?? '');
+  return (
+    <Sharing key={who.address ?? who.name} name={who.name ?? ''} go={go}>
+      {physical ? (
+        <PhysicalConsole key={key} name={physical.machine} view={physical.view} opening={place.opening} go={go} />
+      ) : session ? (
+        <Session
+          key={key}
+          opening={place.opening}
+          name={session.machine}
+          apps={session.apps}
+          starts={session.apps ? place.starts : null}
+          method={session.method}
+          go={go}
+          contact={who.contact}
+          showMachine={() => frame(pageOf(session.machine))}
+        />
+      ) : frame(path)}
+    </Sharing>
+  );
 }

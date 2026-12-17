@@ -1,0 +1,6 @@
+*
+!package.json
+!package-lock.json
+!viewer.js
+!pinned.js
+!input.js

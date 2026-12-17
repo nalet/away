@@ -1,15 +1,13 @@
 # Away
 
-Remote access in a browser: a Windows desktop or one of its programs, a Mac or
-a Linux desktop, a shell. Signed in once, with the organisation's own sign-in,
-and then signed in on the machine too.
+Away opens RDP desktops, RemoteApp programs and VNC desktops in the
+browser. The optional [physical console](docs/console.md) shows KVM and
+Serial over LAN together. You can also [share a session over MCP](docs/mcp.md)
+and give a client temporary permission to send input.
 
-**Specified, and being built. Nothing can be installed yet.** What Away is for,
-what it has to do, what it looks like, how it is built and in what order are
-written down, drawn and agreed. It is built one work package at a time. The
-first is done: the program with its three parts, the chart that installs it and
-the pipelines. The second has begun: Away's own RDP code, proven against real
-machines with no browser.
+See [installation](docs/install.md), [building from source](docs/build.md)
+and the [work packages](spec/plan/README.md) for the implementation and
+the remaining release checks.
 <https://nalet.github.io/away/>
 
 | | In this repository | On the site |

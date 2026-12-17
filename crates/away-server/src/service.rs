@@ -147,7 +147,7 @@ impl Service {
 
     /// The keys the service publishes: as they were read, or read anew where a token
     /// was signed with one that is not among them.
-    async fn keys(&self, anew: bool, now: u64) -> Result<Keys, Failed> {
+    pub(crate) async fn keys(&self, anew: bool, now: u64) -> Result<Keys, Failed> {
         if let Ok(known) = self.known.lock() {
             let recently = known.keys_read_anew_at.is_some_and(|at| now.saturating_sub(at) < KEYS_ANEW_AT_MOST_EVERY);
             if !known.keys.is_empty() && (!anew || recently) {

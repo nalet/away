@@ -29,12 +29,17 @@
 //! | `AWAY_INTERNAL_ADDRESS` | where the gateway asks the server, such as `0.0.0.0:8082`; without it no session is opened |
 //! | `AWAY_INTERNAL_CERTIFICATE_FILE`, `AWAY_INTERNAL_KEY_FILE` | the certificate that secures that address and its key, as PEM |
 //! | `AWAY_KEEPING_CERTIFICATE_FILE` | the certificate of the issuer's key that the secrets Away keeps for machines are sealed to, as PEM; without it none are kept |
+//! | `AWAY_MCP_CLIENTS` | optional JSON array of allowed clients, machines, channels and rights |
+//! | `AWAY_MCP_GATEWAY` | the gateway's internal HTTPS address ending in /internal/mcp |
+//! | `AWAY_MCP_GATEWAY_SECRET_FILE` | the file holding the shared random secret as hex |
+//! | `AWAY_MCP_GATEWAY_AUTHORITIES_FILE` | additional trusted certificate authorities for that gateway |
 
 use std::time::Duration;
 
 use away_part::address::Address;
 use away_secret::Secret;
 
+pub use crate::getting_in::mcp::Settings as Mcp;
 use crate::service;
 
 /// What the server is told about signing in.
@@ -62,6 +67,8 @@ pub struct SignIn {
 /// Everything the server is told.
 #[derive(Clone, Debug, Default)]
 pub struct Told {
+    /// Optional delegated sessions. Disabled unless configured explicitly.
+    pub mcp: Option<Mcp>,
     /// About signing in. Without it nobody can sign in, and the page says so.
     pub sign_in: Option<SignIn>,
     /// Whom people turn to when something fails.
@@ -234,10 +241,11 @@ impl Told {
                     Some(Internal { address, certificate })
                 }
             };
+        let mcp = Mcp::read(&variable, &file)?;
         let needed = ["AWAY_PUBLIC_ADDRESS", "AWAY_SIGN_IN_SERVICE", "AWAY_SIGN_IN_CLIENT", "AWAY_SIGN_IN_SECRET_FILE"];
         let said: Vec<Option<String>> = needed.iter().map(|name| variable(name)).collect();
-        if said.iter().all(Option::is_none) {
-            return Ok(Told { sign_in: None, contact, files, farms, database, internal, keeping });
+        if mcp.is_none() && said.iter().all(Option::is_none) {
+            return Ok(Told { sign_in: None, contact, files, farms, database, internal, keeping, mcp });
         }
         if let Some(missing) = needed.iter().zip(&said).find(|(_, said)| said.is_none()).map(|(name, _)| name) {
             return Err(format!("{missing} is not set, and signing in needs it."));
@@ -261,6 +269,7 @@ impl Told {
             variable(name).unwrap_or_default().split(',').map(str::trim).filter(|group| !group.is_empty()).map(str::to_string).collect()
         };
         Ok(Told {
+            mcp,
             sign_in: Some(SignIn {
                 service: service::Settings {
                     service,

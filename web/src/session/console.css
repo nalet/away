@@ -1,0 +1,85 @@
+/* The picture always fits the space that belongs to it. Each connection
+   stays mounted, even when a small display only shows one at a time. */
+.console-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.physical-console { position: fixed; inset: var(--console-top, 0px) 0 calc(var(--console-bottom, 0px) + var(--share-height, 0px)); display: flex; flex-direction: column; background: var(--bg); }
+.physical-console > header, .channel-bar { display: flex; align-items: center; gap: 4px; min-width: 0;
+  padding: 0 8px 0 16px; background: var(--bg-2); border-bottom: 1px solid var(--border); }
+.physical-console > header { min-height: 48px; }
+.physical-console > header > svg { flex: none; color: var(--cloud-blue); }
+.physical-console h1 { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0 6px; font: 600 14px/1.3 var(--ff-mono); }
+.console-panes { flex: 1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+.console-panes.split { grid-template-columns: minmax(0, 1fr) minmax(380px, 40%); }
+.console-panes.split > section + section { border-left: 1px solid var(--border-2); }
+.console-channel:not([hidden]) { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.channel-bar { padding-left: 0; background: var(--surface); }
+.channel-focus, .console-switch button, .serial-keys button { display: flex; align-items: center; flex: 1; gap: 8px; min-width: 0;
+  padding: 0 12px; min-height: 44px; background: transparent; border: 0; font: 500 13px/1.3 var(--ff-mono); color: var(--fg-2); }
+.focus-status { margin-left: auto; display: flex; align-items: center; gap: 6px; font: 500 13px/1.3 var(--ff-ui); color: var(--fg-muted); overflow-wrap: anywhere; }
+.channel-focus svg, .focus-status svg { flex: none; }
+.channel-focus:enabled, .console-switch button, .serial-keys button { cursor: pointer; }
+.channel-focus:enabled:hover, .console-switch button:hover, .serial-keys button:hover { background: var(--surface-2); }
+.physical-console button:focus-visible { outline-offset: -3px; }
+.console-switch { display: flex; border-bottom: 1px solid var(--border); }
+.console-switch button, .serial-keys button { justify-content: center; }
+.console-switch button[aria-pressed=true], .channel-focus[aria-pressed=true], .serial-keys button[aria-pressed=true] {
+  color: var(--cloud-blue); box-shadow: inset 0 -2px var(--cloud-blue); }
+.input .focus-status { color: var(--cloud-blue); }
+.delegated .focus-status { color: var(--signal-amber); }
+.console-area { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.console-area .sess, .console-area .sess.typing { position: absolute; inset: 0; height: auto; }
+.console-select { position: absolute; inset: 0; z-index: 3; background: transparent; border: 0; cursor: pointer; }
+.console-stale { position: absolute; inset: 0; display: grid; place-items: center; background: #000a; color: #fff; }
+.channel-status { display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; text-align: center;
+  padding: 16px; height: 100%; overflow: auto; color: var(--fg-2); }
+.channel-status p { margin: 0; max-width: 38ch; }
+.channel-status > svg { color: var(--fg-muted); }
+
+/* Text only. Terminal colours are independent of the theme, as are the
+   machine's own pixels. Keep a contrast of at least 4.5:1 on the dark glass. */
+.serial { position: absolute; inset: 0; display: flex; flex-direction: column; background: #0b1017; color: #e2e9f1; }
+.serial-rows { min-height: 0; flex: 1; overflow: auto; padding: 12px; overscroll-behavior: contain; }
+.serial-rows:focus-visible { outline-offset: -3px; }
+.serial-rows pre { margin: 0; color: inherit; font: 400 13px/1.5 var(--ff-mono); font-variant-ligatures: none; white-space: pre; }
+.serial-rows pre > div { min-height: 1.5em; }
+.term-c1 { color: #ff8787; }
+.term-c2 { color: #77dfaa; }
+.term-c3 { color: #fcd774; }
+.term-c4 { color: #85adff; }
+.term-c5 { color: #eaa1ff; }
+.term-c6 { color: #73dbeb; }
+.term-c7 { color: #fff; }
+.term-c8 { background: #e2e9f1; color: #0b1017; }
+.term-c9 { outline: 1px solid #9eaaba; outline-offset: -1px; }
+.serial:has(.serial-input:focus) .term-c9 { background: #85caff; color: #0b1017; outline: none; }
+.serial-input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; resize: none; }
+.serial-warning { padding: 8px 16px; background: var(--surface); color: var(--signal-amber); }
+.serial-keys { flex: none; display: flex; overflow-x: auto; border-top: 1px solid var(--border); background: var(--surface); }
+.serial-keys button { flex: 1 0 auto; padding: 0 8px; min-width: 40px; border-right: 1px solid var(--border); }
+.serial-keys button:last-child { border: 0; }
+
+/* A sharing notice lives outside the picture. A request never moves focus. */
+.sess { bottom: var(--share-height, 0px); }
+.sess.typing { height: calc(var(--shows-high, 100%) - var(--share-height, 0px)); }
+.share-request, .share-failure { position: fixed; right: 12px; bottom: calc(12px + var(--share-height, 0px) + var(--console-bottom, 0px)); z-index: 15;
+  width: min(420px, calc(100vw - 24px)); display: flex; gap: 16px; align-items: center; justify-content: space-between;
+  padding: 12px 16px; background: var(--surface); color: var(--fg); border: 1px solid var(--border-2); box-shadow: 0 8px 24px #0006; overflow-wrap: anywhere; }
+.share-failure { top: 12px; bottom: auto; }
+.share-grant { display: flex; flex-direction: column; gap: 16px; }
+.share-grant p, .share-grant .facts { margin: 0; }
+.share-grant .facts dd { overflow-wrap: anywhere; }
+.share-grant > div > p { margin-left: 28px; font-size: 13px; color: var(--fg-2); }
+.sharing { position: fixed; inset: auto 0 var(--console-bottom, 0px); z-index: 12; max-height: 35dvh; overflow-y: auto;
+  background: var(--surface); border-top: 1px solid var(--border-2); }
+.grant-line { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; align-items: center; background: var(--surface); }
+.grant-line + .grant-line { border-top: 1px solid var(--border); }
+.grant-line > svg { color: var(--cloud-blue); }
+.grant-facts { flex: 1 0 min(220px, 70%); display: flex; flex-direction: column; gap: 2px; font: 400 13px/1.35 var(--ff-ui); color: var(--fg-2); overflow-wrap: anywhere; }
+.grant-facts strong { font: 500 13px/1.4 var(--ff-mono); color: var(--fg); }
+.grant-line.controls { box-shadow: inset 3px 0 var(--signal-amber); }
+.grant-line.controls > svg, .grant-line.controls .grant-facts span { color: var(--signal-amber); }
+.grant-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+@media (max-width: 820px) {
+  .channel-bar .nc-iconbutton, .serial-keys button { min-width: 44px; min-height: 44px; }
+  .grant-line { padding: 8px 10px; }
+  .grant-actions { gap: 4px; }
+}

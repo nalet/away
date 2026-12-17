@@ -477,6 +477,12 @@ desktop opens like any other, with what the protocol makes different:
   another size. Others who look at the same desktop, and whoever sits at the
   machine, stay where they are.
 
+### A physical console
+
+Use [a separate entry for each console channel](./console.md) to open
+KVM or serial through a machine's controller. Each entry needs its own
+viewing rule, input policy, account, identity pin and kept password.
+
 ### A kept password
 
 A desktop over VNC whose password everyone who reaches it would type anyway can

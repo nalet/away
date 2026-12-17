@@ -12,6 +12,12 @@ capability, and this part when each is built and what shows that it is done.
 
 ## Physical console and MCP
 
+**Implementation update.** The [console](../../docs/console.md) and
+[MCP controls](../../docs/mcp.md) are available as opt-ins in the source.
+The controller checks reached powered-off screens and silent serial lines.
+Running-machine checks, the full compatibility matrix and the release
+criteria remain open. The package states below track formal review.
+
 **Proposed sequence for review.** The first question is whether Away can
 carry the physical screen and serial text together on both controller
 families. Start with [the controller proof](#17-prove-the-two-console-channels).

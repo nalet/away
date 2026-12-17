@@ -16,6 +16,9 @@ import { ClipboardPanel, useClipboard } from './Clipboard';
 import type { Held, Passes, Takes } from './Clipboard';
 import { isHeld, layoutName, layoutOf, placeOf, symOf, symOfPlace } from './keys';
 import { PhoneKeys } from './PhoneKeys';
+import { Presence, useSharing } from './Sharing';
+import { ChannelStatus } from './ChannelStatus';
+import type { Pane } from './ChannelStatus';
 import { isThePictureTheBarOverText } from './shapes';
 import { fingers } from './touch';
 import { following, placed, settled, showing, whole, zoomed } from './view';
@@ -60,10 +63,20 @@ type State =
   | { is: 'open' }
   | { is: 'ended'; why: string };
 
+// A move on its own is a five-byte packet. A button event also carries
+// its pointer position and is a deliberate request for control.
+function takesControl(message: string | Uint8Array) {
+  return message instanceof Uint8Array && (message[0] !== 1 || message.length !== 5);
+}
+
 // One session with a machine's desktop, or with its programs: from asking the server for
 // it to its end. A session of programs starts the program it was asked to start, or picks
 // up the programs left running at the machine.
-function useSession(machine: string, program: string | null, method?: string, starts?: string | null) {
+function useSession(machine: string, program: string | null, method?: string, starts?: string | null, opening?: string, physical = false) {
+  const [session, setSession] = useState('');
+  const [currentPicture, setCurrentPicture] = useState(false);
+  const { reclaim, bound } = useSharing();
+  const activeSession = useRef('');
   const [state, setState] = useState<State>({ is: 'opening', step: null, asks: null });
   // the windows of the programs, from the front one back
   const [windows, setWindows] = useState<WindowOf[]>([]);
@@ -160,6 +173,8 @@ function useSession(machine: string, program: string | null, method?: string, st
     };
     window.addEventListener('resize', showThePointer);
     setState({ is: 'opening', step: null, asks: null });
+    setSession('');
+    setCurrentPicture(false);
     setWindows([]);
     setAllShows(false);
     setPasses(null);
@@ -179,6 +194,7 @@ function useSession(machine: string, program: string | null, method?: string, st
     // intervals, until it is back or the person leaves.
     const again = (updating: boolean) => {
       if (over) return;
+      setCurrentPicture(false);
       connection?.close();
       tries += 1;
       setLost({ tries, updating });
@@ -193,7 +209,7 @@ function useSession(machine: string, program: string | null, method?: string, st
       // was open has its windows at the machine, and is picked up with nothing started
       const opens: Record<string, string> = program === null ? {} : starts && !wasOpen ? { program: starts } : { picks_up: '1' };
       const [asked, layout] = await Promise.all([
-        fetch(`/api/sessions?${new URLSearchParams({ machine, ...opens, ...(method ? { signs_in: method } : {}) })}`, {
+        fetch(`/api/sessions?${new URLSearchParams({ machine, ...opens, ...(opening && !anew && attempt === 0 ? { mcp: opening } : {}), ...(method ? { signs_in: method } : {}) })}`, {
           method: 'POST',
           headers: { 'x-away': '1' },
         }),
@@ -211,8 +227,11 @@ function useSession(machine: string, program: string | null, method?: string, st
         else setState({ is: 'refused', status: asked.status });
         return;
       }
-      const { ticket } = (await asked.json()) as { ticket: string };
+      const { ticket, session } = (await asked.json()) as { ticket: string; session: string };
       if (over) return;
+      activeSession.current = session;
+      setSession(session);
+      if (opening && !anew && !attempt) bound(opening, session);
       const opened = new WebSocket(`${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/session`);
       opened.binaryType = 'arraybuffer';
       connection = opened;
@@ -222,6 +241,7 @@ function useSession(machine: string, program: string | null, method?: string, st
       opened.onopen = () =>
         opened.send(begins(ticket, window.innerWidth - (docked(program) ? RAIL : 0), window.innerHeight, layout, Math.round(window.devicePixelRatio * 100), roomy(program)));
       opened.onmessage = (event: MessageEvent<string | ArrayBuffer>) => {
+        if (over || told || connection !== opened) return;
         if (typeof event.data !== 'string') {
           // a picture that was copied on the machine, for the person's clipboard
           const picture = readCopiedPicture(event.data);
@@ -291,10 +311,10 @@ function useSession(machine: string, program: string | null, method?: string, st
           drawing = drawing
             .then(async () => {
               const picture = await createImageBitmap(new Blob([rectangle.png], { type: 'image/png' }));
-              canvas.getContext('2d')?.drawImage(picture, rectangle.left, rectangle.top);
+              if (!over && !told && opened === connection) canvas.getContext('2d')?.drawImage(picture, rectangle.left, rectangle.top);
               picture.close();
             })
-            .catch(() => undefined);
+            .catch(() => { if (physical) opened.close(); });
           return;
         }
         const said = readSaid(event.data);
@@ -303,12 +323,21 @@ function useSession(machine: string, program: string | null, method?: string, st
           // a desktop that comes back says nothing of its steps: the card over it does
           if (!anew) setState({ is: 'opening', step: said.step, asks: null });
         } else if ('asks' in said) {
+          if (physical) {
+            // No controller password can be typed here.
+            told = true;
+            opened.close();
+            setState({ is: 'ended', why: 'unavailable' });
+            return;
+          }
           // a machine where people type asks again when the desktop comes back
           setLost(null);
           setState({ is: 'opening', step: 'signing-in', asks: said.asks });
         } else if ('desktop' in said) {
           const { width, height, keys } = said.desktop;
+          if (physical) setCurrentPicture(false);
           drawing = drawing.then(() => {
+            if (over || told || connection !== opened) return;
             canvas.width = width;
             canvas.height = height;
             if (over) return;
@@ -324,7 +353,9 @@ function useSession(machine: string, program: string | null, method?: string, st
           setWaking(false);
           const number = said.drawn;
           drawing = drawing.then(() => {
-            if (opened.readyState === WebSocket.OPEN) opened.send(seen(number));
+            if (over || told || connection !== opened || opened.readyState !== WebSocket.OPEN) return;
+            if (physical) setCurrentPicture(true);
+            opened.send(seen(number));
           });
         } else if ('failed' in said) {
           told = true;
@@ -347,7 +378,7 @@ function useSession(machine: string, program: string | null, method?: string, st
           setInFront(said.in_front);
           setAllShows(said.whole === true);
         }
-        else if ('clipboard' in said) setPasses(said.clipboard);
+        else if (!physical && 'clipboard' in said) setPasses(said.clipboard);
         else if ('copied' in said) setCopied({ text: said.copied });
         else if ('formatted' in said) {
           // the formatting of the text that came just before
@@ -407,7 +438,8 @@ function useSession(machine: string, program: string | null, method?: string, st
         setState({ is: 'ended', why: 'left' });
       },
     };
-    begin(false).catch(() => {
+    // React's development mount check must never spend a one-use grant.
+    Promise.resolve().then(() => { if (!over) return begin(false); }).catch(() => {
       if (!over) setState({ is: 'refused', status: 0 });
     });
     return () => {
@@ -417,17 +449,20 @@ function useSession(machine: string, program: string | null, method?: string, st
       if (connection?.readyState === WebSocket.OPEN) connection.send(leaves());
       connection?.close();
       socket.current = null;
+      activeSession.current = '';
       pictures.forEach((picture) => picture.close());
       ofTheTray.forEach((picture) => picture.close());
       window.removeEventListener('resize', showThePointer);
       pointerIs('usual');
       if (shownAs) URL.revokeObjectURL(shownAs);
     };
-  }, [machine, program, method, starts, attempt, canvas]);
+  }, [machine, program, method, starts, attempt, canvas, opening, physical, bound]);
 
   const say = useCallback((message: string | Uint8Array<ArrayBuffer>) => {
-    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(message);
-  }, []);
+    if (activeSession.current !== session || socket.current?.readyState !== WebSocket.OPEN) return;
+    if (!physical && takesControl(message)) reclaim(session);
+    socket.current.send(message);
+  }, [reclaim, session, physical]);
   // the person did something on a desktop that showed nothing new for a while: where it
   // still shows nothing a moment later, it is waking up, and the page says so until it does
   const cameBack = useCallback(() => {
@@ -445,6 +480,8 @@ function useSession(machine: string, program: string | null, method?: string, st
     [],
   );
   return {
+    session,
+    currentPicture,
     waking,
     cameBack,
     state,
@@ -493,6 +530,8 @@ function useSession(machine: string, program: string | null, method?: string, st
 }
 
 interface SessionProps {
+  opening?: string;
+  pane?: Pane;
   method?: string;
   name: string;
   // whether the session is of the machine's programs, and not of its desktop, and the
@@ -515,25 +554,37 @@ export function Session({ showMachine, ...session }: SessionProps & { showMachin
   const machine = typeof machines === 'string' ? null : (machines.find((one) => one.name === session.name) ?? null);
   if (!session.apps && machines === 'asking') return <div className="fill" aria-busy="true" />;
   if (!session.apps && machine?.native_rdp) return showMachine();
+  // A console channel's raw ticket name is never a desktop bookmark. Keep
+  // its access and keyboard rules in the physical console on every path.
+  if (typeof machines !== 'string' && machines.some((one) =>
+    one.channels?.kvm?.name === session.name || one.channels?.serial?.name === session.name)) return showMachine();
   return <BrowserSession {...session} machine={machine} />;
 }
 
 // The page of a session with a machine's desktop, or with its programs, named for the
 // program it starts, or as the programs left running there are.
-function BrowserSession({ name, apps, starts, method, go, contact, machine }: SessionProps & { machine: Machine | null }) {
+export function BrowserSession({ name, apps, starts, method, go, contact, machine, opening, pane }: SessionProps & { machine: Machine | null }) {
   const picksUp = apps && starts === null;
   const program = apps ? (starts ?? texts.leftRunning.apps) : null;
-  const { state, windows, inFront, allShows, icons, tray, trayPictures, layout, written, started, passes, copied, have, giveUp, gave, give, canvas, say, lost, tryNow, leave, again, waking, cameBack } = useSession(
+  const { session, currentPicture, state, windows, inFront, allShows, icons, tray, trayPictures, layout, written, started, passes, copied, have, giveUp, gave, give, canvas, say, lost, tryNow, leave, again, waking, cameBack } = useSession(
     name,
     program,
     method,
     starts,
+    opening,
+    !!pane,
   );
+  const current = currentPicture && !lost && state.is === 'open';
+  const update = pane?.update;
+  useEffect(() => {
+    update?.('kvm', current ? session : '');
+    return () => update?.('kvm', '');
+  }, [update, current, session]);
   const toMachines = () => go(machine ? pageOf(name) : addressOf.machines);
 
   useEffect(() => {
-    document.title = `${program ?? name} · ${texts.name}`;
-  }, [name, program]);
+    if (!pane) document.title = `${program ?? name} · ${texts.name}`;
+  }, [name, program, pane]);
   // once the session is open, the program it started is no longer to be started: a reload
   // picks up the session as it is
   useEffect(() => {
@@ -543,41 +594,52 @@ function BrowserSession({ name, apps, starts, method, go, contact, machine }: Se
   // was left running to pick up, the machine's page is there in the session's place, and
   // the back button doesn't come back to it
   useEffect(() => {
+    if (pane) return;
     if (state.is === 'ended' && (state.why === 'left' || state.why === 'closed')) go(pageOf(name));
     if (state.is === 'ended' && state.why === 'nothing-left') go(pageOf(name), true);
-  }, [state, go, name]);
+  }, [state, go, name, pane]);
 
+  if (pane && state.is !== 'open') {
+    const why = state.is === 'opening' ? null : state.is === 'refused' ? 'unavailable' : state.why;
+    return <ChannelStatus why={why} retry={again} />;
+  }
   if (state.is === 'open') {
     return (
-      <Desktop
-        name={name}
-        program={program}
-        windows={windows}
-        inFront={inFront}
-        allShows={allShows}
-        icons={icons}
-        tray={tray}
-        trayPictures={trayPictures}
-        programs={machine?.programs ?? []}
-        layout={layout}
-        written={written}
-        kind={machine?.kind ?? null}
-        started={started}
-        passes={passes}
-        copied={copied}
-        have={have}
-        giveUp={giveUp}
-        gave={gave}
-        give={give}
-        canvas={canvas}
-        say={say}
-        waking={waking}
-        cameBack={cameBack}
-        lost={lost}
-        tryNow={tryNow}
-        leave={leave}
-        otherMachines={() => go(addressOf.machines)}
-      />
+      <>
+        {!pane && <Presence sessions={[session]} />}
+        <Desktop
+          pane={pane}
+          current={current}
+          name={pane?.label ?? name}
+          program={program}
+          windows={windows}
+          inFront={inFront}
+          allShows={allShows}
+          icons={icons}
+          tray={tray}
+          trayPictures={trayPictures}
+          programs={machine?.programs ?? []}
+          layout={layout}
+          written={written}
+          kind={machine?.kind ?? null}
+          started={started}
+          passes={passes}
+          copied={copied}
+          have={have}
+          giveUp={giveUp}
+          gave={gave}
+          give={give}
+          canvas={canvas}
+          say={say}
+          waking={waking}
+          cameBack={cameBack}
+          lost={lost}
+          tryNow={tryNow}
+          leave={leave}
+          otherMachines={() => go(addressOf.machines)}
+        />
+        {pane && !current && !lost && <div className="console-stale" role="status">{texts.console.stale}</div>}
+      </>
     );
   }
   const t = texts.session;
@@ -900,6 +962,8 @@ type KeysOfBrowser = { lock?: () => Promise<void>; unlock?: () => void };
 // click and the wheel go to the machine. Of a program, the windows show where the
 // machine has them on its desktop, and what is around them is Away's ground.
 function Desktop({
+  pane,
+  current,
   name,
   program,
   windows,
@@ -920,7 +984,7 @@ function Desktop({
   gave,
   give,
   canvas,
-  say,
+  say: sendMessage,
   waking,
   cameBack,
   lost,
@@ -928,6 +992,8 @@ function Desktop({
   leave,
   otherMachines,
 }: {
+  pane?: Pane;
+  current: boolean;
   name: string;
   program: string | null;
   windows: WindowOf[];
@@ -958,6 +1024,13 @@ function Desktop({
 }) {
   const t = texts.session;
   const [bar, setBar] = useState(false);
+  const accepts = !pane || (pane.active && current);
+  const takeBack = pane?.takeBack;
+  const say = useCallback((message: string | Uint8Array<ArrayBuffer>) => {
+    if (!accepts) return;
+    if (takesControl(message)) takeBack?.();
+    sendMessage(message);
+  }, [accepts, takeBack, sendMessage]);
   const [filled, setFilled] = useState(Boolean(document.fullscreenElement));
   // whether the menu of the keys is open, and what holds its button and the menu
   const [keys, setKeys] = useState(false);
@@ -1012,6 +1085,13 @@ function Desktop({
   const typed = useRef<HTMLTextAreaElement | null>(null);
   const typingNow = useRef(false);
   typingNow.current = typing;
+  useEffect(() => {
+    if (!accepts) {
+      setTyping(false);
+      setBar(false);
+      setKeys(false);
+    }
+  }, [accepts]);
   // where a swipe began, on the left edge or on the rail
   const swipe = useRef<number | null>(null);
   // the card that says the connection is lost shows after two seconds without the
@@ -1094,7 +1174,7 @@ function Desktop({
   useEffect(() => {
     const holds = screen.current;
     if (!holds) return undefined;
-    canvas.tabIndex = 0;
+    canvas.tabIndex = accepts ? 0 : -1;
     canvas.className = 'screen';
     canvas.setAttribute('role', 'application');
     canvas.setAttribute('aria-label', program === null ? t.screenOf(name) : t.windowsOf(program));
@@ -1103,7 +1183,7 @@ function Desktop({
     // the pointer that fingers move, as an arrow of Away's own: it shows once a finger is used
     const arrow = arrowOfThePointer();
     holds.replaceChildren(canvas, arrow);
-    canvas.focus();
+    if (accepts) canvas.focus({ preventScroll: true });
 
     const tell = (events: Did[]) => {
       if (written) cameBack();
@@ -1185,6 +1265,7 @@ function Desktop({
       arrow.style.display = 'none';
       if (!waiting) waiting = window.requestAnimationFrame(flush);
     };
+    const pressed = new Map<number, { x: number; y: number }>();
     const onButton = (down: boolean) => (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
       event.preventDefault();
@@ -1197,6 +1278,8 @@ function Desktop({
         canvas.setPointerCapture(event.pointerId);
       }
       const place = at(event);
+      if (down) pressed.set(event.button, place);
+      else pressed.delete(event.button);
       moved = null;
       tell([{ moved: place }, { button: { button: event.button, down, ...place } }]);
     };
@@ -1366,6 +1449,8 @@ function Desktop({
     const onKeyDown = onKey(true);
     const onKeyUp = onKey(false);
     const onBlur = () => {
+      for (const [button, place] of pressed) tell([{ button: { button, down: false, ...place } }]);
+      pressed.clear();
       if (down.size > 0) tell([...down.values()].map((place) => ({ key: { ...place, down: false } })));
       if (writing.size > 0) tell([...writing.values()].map((sym) => ({ written: { sym, down: false } })));
       writing.clear();
@@ -1425,7 +1510,7 @@ function Desktop({
       canvas.removeEventListener('keyup', onKeyUp);
       canvas.removeEventListener('blur', onBlur);
     };
-  }, [canvas, name, program, say, t, written, cameBack]);
+  }, [canvas, name, program, say, t, written, cameBack, accepts]);
 
   const fill = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
@@ -1585,9 +1670,9 @@ function Desktop({
       <IconButton variant="ghost" label={filled ? t.unfill : t.fill} title={filled ? t.unfill : t.fill} onClick={fill}>
         {filled ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
       </IconButton>
-      <IconButton variant="ghost" label={t.end} title={t.end} onClick={() => say(leaves())}>
+      {!pane && <IconButton variant="ghost" label={t.end} title={t.end} onClick={() => say(leaves())}>
         <Unplug size={16} aria-hidden="true" />
-      </IconButton>
+      </IconButton>}
     </>
   );
   // on a phone the rail is swiped in from the left edge, and swiped out again
@@ -1609,7 +1694,7 @@ function Desktop({
   };
   return (
     <div className={`${program === null ? 'sess' : 'sess prog'}${gone ? ' is-lost' : ''}`}>
-      <h1 className="unseen asis">{program ?? name}</h1>
+      {!pane && <h1 className="unseen asis">{program ?? name}</h1>}
       {gone && lost !== null && (
         <div className="lostcard" role="alert">
           <h2>{t.lost.title}</h2>
@@ -1639,7 +1724,7 @@ function Desktop({
           </clipPath>
         </svg>
       )}
-      {program === null ? (
+      {pane && !accepts ? null : program === null ? (
         // a desktop: the bar across the top, behind its handle; the desktop has its own taskbar
         bar ? (
           <div
@@ -1902,7 +1987,7 @@ function Desktop({
         </div>
       )}
       <div className="holds" ref={screen} />
-      {canType && <PhoneKeys shown={typing} machine={program ?? name} mac={kind === 'mac'} written={written} say={say} field={typed} onGone={() => setTyping(false)} />}
+      {canType && accepts && <PhoneKeys shown={typing} machine={program ?? name} mac={kind === 'mac'} written={written} say={say} field={typed} onGone={() => setTyping(false)} />}
     </div>
   );
 }

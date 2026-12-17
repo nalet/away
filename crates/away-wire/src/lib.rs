@@ -27,6 +27,10 @@ pub struct NotThis(pub &'static str);
 /// What the gateway tells the browser.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToBrowser<'a> {
+    /// Serial over LAN is connected. An idle line can remain silent indefinitely.
+    Serial,
+    /// Terminal data, decoded incrementally as UTF-8.
+    Output(&'a str),
     /// A step of the connection has begun: `reaching`, `checking`, `signing-in` or
     /// `first-picture`.
     Step(&'a str),
@@ -267,6 +271,8 @@ impl ToBrowser<'_> {
     pub fn write(&self) -> Carried {
         let object = |held: Json| Carried::Text(held.write());
         match *self {
+            ToBrowser::Serial => object(Json::object([("serial", "ready".into())])),
+            ToBrowser::Output(data) => object(Json::object([("output", data.into())])),
             ToBrowser::Step(step) => object(Json::object([("step", step.into())])),
             ToBrowser::Asks { again, instead, password_alone } => {
                 let mut asks = vec![("again".to_string(), Json::from(again))];
@@ -496,6 +502,8 @@ pub enum Did {
 /// another, and none is printed.
 #[derive(Clone, Debug)]
 pub enum FromBrowser {
+    /// A single bounded terminal input, never sent to a graphical session.
+    Input(String),
     /// The first message: the ticket the server gave for this session, and the window the
     /// desktop is for.
     Begins {
@@ -632,6 +640,12 @@ impl FromBrowser {
                 }
                 if let Some(seen) = said.get("seen").and_then(Json::count).and_then(|seen| u32::try_from(seen).ok()) {
                     return Ok(FromBrowser::Seen(seen));
+                }
+                if let Some(data) = said.text_of("input") {
+                    if data.is_empty() || data.len() > 4096 {
+                        return Err(NotThis("the serial input has the wrong length"));
+                    }
+                    return Ok(FromBrowser::Input(data.to_owned()));
                 }
                 if said.get("leaves").and_then(Json::flag) == Some(true) {
                     return Ok(FromBrowser::Leaves);

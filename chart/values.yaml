@@ -106,6 +106,43 @@ keeping:
 keptSecrets:
   secretName: ""
 
+# The physical console is off until a controller is listed. Each entry grants
+# the gateway access to just that IPv4 /32 on TCP 443 (KVM), UDP 623 (IPMI
+# Serial over LAN), or both. Use one entry per controller. Keep those ports
+# out of machinePorts. Requires networkRules.enabled and a cluster that
+# enforces NetworkPolicy. Set the same addresses, identities and kept account
+# names in the machine files. Passwords never belong in these values.
+console:
+  controllers: []
+  # - {cidr: 192.0.2.10/32, kvm: true, serial: true}
+  # - {cidr: 192.0.2.11/32, serial: true}
+  viewer:
+    # Only KVM needs the AMI viewer. Give its full image reference, preferably
+    # pinned by digest. The sandboxed Chromium process must be allowed to use
+    # unprivileged user namespaces. Keep the sandbox on.
+    image: ""
+    # When the runtime's default seccomp policy blocks Chromium's sandbox, name
+    # a Localhost profile already present on every eligible node. The path is
+    # relative to the kubelet's seccomp directory, e.g. profiles/away-viewer.json.
+    # Empty inherits RuntimeDefault. This setting affects only the viewer.
+    seccompProfile: ""
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {memory: 1Gi}
+
+# Enable Model Context Protocol access only for the exact clients, machines and
+# channels listed below. Available channels are rdp, remoteapp, vnc, kvm and
+# serial. Omit open and write to allow reading alone. Opening needs write.
+# Access also needs the person's grant, the matching OAuth scopes, the machine
+# rules and, to control an open session, the writer. Requires sign-in and
+# networkRules.enabled. The server contacts one gateway on a private TLS port.
+# The chart creates and reuses a dedicated certificate and a separate secret.
+# Use at most 1024 rules. Their JSON must fit in one 128 KiB environment entry.
+mcp:
+  enabled: false
+  clients: []
+  # - {client: workshop, machine: build-01, channel: kvm, open: false, write: false}
+
 domain:
   # The domain, as it is named in full, such as corp.example
   name: ""

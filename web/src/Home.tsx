@@ -2,14 +2,14 @@
 // another the machines in the groups an administrator made; and a page for each
 // machine. A click opens a Windows desktop or a program.
 import { Banner, Button, Card, Chevron, Code, EmptyState, Input, Textarea } from '@nalet/design-system';
-import { AppWindow, ArrowLeft, Monitor, Search, SquareTerminal, Star } from 'lucide-react';
+import { AppWindow, ArrowLeft, ArrowLeftRight, Cable, Monitor, Search, Server, SquareTerminal, Star } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { LeftRunning, useLeftRunning } from './LeftRunning';
 import { entriesOf, found, opensDesktop, opensPrograms, pageOf, useFavourites, useMachines } from './machines';
 import type { Entry, Machine, Stars } from './machines';
-import { addressOf, desktopOf, inPlace, programOf } from './place';
+import { addressOf, consoleOf, desktopOf, inPlace, programOf } from './place';
 import { texts } from './texts';
 
 // What a machine is, in one line: its desktop, its programs, its shell.
@@ -19,11 +19,12 @@ export function whatItIs(machine: Machine): string {
   if (machine.desktop) parts.push(`${kind} desktop`);
   if (machine.programs.length > 0) parts.push(machine.desktop ? texts.programCount(machine.programs.length) : `${texts.programCount(machine.programs.length)} on ${kind}`);
   if (machine.shell) parts.push('shell');
+  if (machine.channels) parts.push(texts.console.title);
   return parts.join(', ');
 }
 
 export function iconOf(machine: Machine): LucideIcon {
-  return machine.desktop ? Monitor : machine.programs.length > 0 ? AppWindow : SquareTerminal;
+  return machine.channels ? Server : machine.desktop ? Monitor : machine.programs.length > 0 ? AppWindow : SquareTerminal;
 }
 
 // What one may open, by the groups of the machines, in the order the administrator's
@@ -69,7 +70,7 @@ function StarOf({ stars, machine, program }: { stars: Stars; machine: string; pr
 // What a person starred, as entries, of what they may open: in the order they starred it.
 function starred(stars: Stars, machines: Machine[]): Entry[] {
   return stars.favourites.flatMap((favourite): Entry[] => {
-    const machine = machines.find((one) => one.name === favourite.machine);
+    const machine = machines.find((one) => (one.favouriteName ?? one.name) === favourite.machine);
     if (!machine) return [];
     if (favourite.program === null) return [{ machine, program: null }];
     const program = machine.programs.find((one) => one.name === favourite.program);
@@ -185,7 +186,7 @@ export function Opens({ which, go, contact }: { which: Which; go: (to: string) =
                 // offers its desktop and nothing else, where Away opens it, is opened by a
                 // click on it; one that offers more leads to its page, where each way in is
                 const Icon = program === null ? iconOf(machine) : AppWindow;
-                const only = program === null && !machine.native_rdp && opensDesktop(machine) && machine.programs.length === 0 && !machine.shell;
+                const only = program === null && !machine.native_rdp && opensDesktop(machine) && machine.programs.length === 0 && !machine.shell && !machine.channels;
                 const opens = program !== null && opensPrograms(machine);
                 const to = only ? desktopOf(machine.name) : opens ? programOf(machine.name, program.name) : pageOf(machine.name);
                 return (
@@ -202,7 +203,7 @@ export function Opens({ which, go, contact }: { which: Which; go: (to: string) =
                         Open with certificate SSO
                       </a>
                     )}
-                    <StarOf stars={stars} machine={machine.name} program={program?.name ?? null} />
+                    <StarOf stars={stars} machine={machine.favouriteName ?? machine.name} program={program?.name ?? null} />
                   </li>
                 );
               })}
@@ -288,7 +289,7 @@ export function MachinePage({ name, go }: { name: string; go: (to: string) => vo
         </a>
         <Icon size={22} className="kind" aria-hidden="true" />
         <h1 className="asis">{machine.name}</h1>
-        <StarOf stars={stars} machine={machine.name} program={null} />
+        <StarOf stars={stars} machine={machine.favouriteName ?? machine.name} program={null} />
       </div>
       {(machine.shell !== null || (machine.desktop !== null && !opensDesktop(machine)) || (machine.programs.length > 0 && !opensPrograms(machine))) && (
         <Banner state="information">{texts.machine.notYet}</Banner>
@@ -328,6 +329,29 @@ export function MachinePage({ name, go }: { name: string; go: (to: string) => vo
               )}
             </section>
           )}
+          {machine.channels && (
+            <section className="grp" aria-labelledby="way-console">
+              <h2 className="gh" id="way-console">
+                <Chevron size={14} aria-hidden="true" />
+                {texts.console.title}
+              </h2>
+              <p>{texts.console.explain(machine.name)}</p>
+              <div className="console-options">
+                {(['kvm', 'serial', 'both'] as const).map((view) => {
+                  const ways = machine.channels!;
+                  if (view === 'both' ? !(ways.kvm && ways.serial) : !ways[view]) return null;
+                  const to = consoleOf(machine.name, view);
+                  const Icon = view === 'kvm' ? Monitor : view === 'serial' ? Cable : ArrowLeftRight;
+                  return (
+                    <a className="nc-btn nc-btn--default nc-btn--lg" key={view} href={to} onClick={inPlace(go, to)}>
+                      <Icon size={18} aria-hidden="true" />
+                      <span className="nc-btn__label">{texts.console[view]}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            </section>
+          )}
           {machine.programs.length > 0 && (
             <section className="grp" aria-labelledby="way-programs">
               <h2 className="gh" id="way-programs">
@@ -351,12 +375,12 @@ export function MachinePage({ name, go }: { name: string; go: (to: string) => vo
                       <a className="m prog" href={to} onClick={inPlace(go, to)}>
                         {shows}
                       </a>
-                      <StarOf stars={stars} machine={machine.name} program={program.name} />
+                      <StarOf stars={stars} machine={machine.favouriteName ?? machine.name} program={program.name} />
                     </li>
                   ) : (
                     <li key={program.name} className="m prog still">
                       {shows}
-                      <StarOf stars={stars} machine={machine.name} program={program.name} />
+                      <StarOf stars={stars} machine={machine.favouriteName ?? machine.name} program={program.name} />
                     </li>
                   );
                 })}
@@ -389,10 +413,12 @@ export function MachinePage({ name, go }: { name: string; go: (to: string) => vo
                   <dd>{machine.collection}</dd>
                 </>
               )}
-              <dt>{texts.machine.address}</dt>
-              <dd>
-                <Code>{machine.address}</Code>
-              </dd>
+              {machine.address && (
+                <>
+                  <dt>{texts.machine.address}</dt>
+                  <dd><Code>{machine.address}</Code></dd>
+                </>
+              )}
               <dt>{texts.machine.groups}</dt>
               <dd>{machine.groups.length > 0 ? machine.groups.join(', ') : texts.machine.inNone}</dd>
             </dl>

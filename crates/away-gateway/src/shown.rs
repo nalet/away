@@ -116,6 +116,11 @@ pub(crate) trait Shown {
     /// Tells the machine of keys and of the pointer.
     async fn did(&mut self, did: &[Did]) -> Result<(), Failure>;
 
+    /// Release held keys and buttons before the session changes writers.
+    async fn release(&mut self) -> Result<(), Failure> {
+        Ok(())
+    }
+
     /// Tells the machine that the person copied this text, so that it can be pasted there.
     async fn offer(&mut self, text: &str) -> Result<(), Failure>;
 

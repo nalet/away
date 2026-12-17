@@ -75,6 +75,10 @@ pub enum Over {
     Rdp,
     /// VNC: a Mac's own, and that of most desktops on Linux.
     Vnc,
+    /// The console screen, through the controller's HTML5 viewer.
+    Kvm,
+    /// IPMI Serial over LAN.
+    Serial,
 }
 
 impl Over {
@@ -83,6 +87,8 @@ impl Over {
         match self {
             Over::Rdp => "rdp",
             Over::Vnc => "vnc",
+            Over::Kvm => "kvm",
+            Over::Serial => "serial",
         }
     }
 }
@@ -200,6 +206,8 @@ pub struct Machine {
     pub kept: Option<String>,
     /// Which ways the clipboard passes.
     pub clipboard: Clipboard,
+    /// The fixed controller identity and separate input policy, for console channels only.
+    pub console: Option<Console>,
     /// The farm that publishes it, where it is not written in a file itself but read
     /// from a farm's feed.
     pub farm: Option<String>,
@@ -401,12 +409,16 @@ impl<'a> Parts<'a> {
                     Some((written, line)) => Some(match written.as_str() {
                         "rdp" => Over::Rdp,
                         "vnc" => Over::Vnc,
+                        "kvm" => Over::Kvm,
+                        "serial" => Over::Serial,
                         _ => return Err(refused(self.file, line, format!("“{written}” is nothing a desktop is reached over: rdp or vnc"))),
                     }),
                 };
                 let usual = match over {
                     Some(Over::Rdp) => 3389,
                     Some(Over::Vnc) => 5900,
+                    Some(Over::Kvm) => 443,
+                    Some(Over::Serial) => 623,
                     None => usual_port,
                 };
                 Ok(Some((over, port.unwrap_or(usual))))
@@ -449,6 +461,21 @@ impl InForce {
                 for node in listed {
                     if read == 0 {
                         let machine = machine(file, node, pictures, &mut named)?;
+                        if let Some(channel) = &machine.console {
+                            for other in &machines {
+                                if let Some(existing) = &other.console {
+                                    if same(&existing.name, &channel.name)
+                                        && (other.address != machine.address || other.desktop.map(|d| d.0) == machine.desktop.map(|d| d.0))
+                                    {
+                                        return Err(refused(
+                                            file,
+                                            node.line,
+                                            "a console has one controller and at most one channel of each kind",
+                                        ));
+                                    }
+                                }
+                            }
+                        }
                         if let Some(other) = machines.iter().find(|other| same(&other.name, &machine.name)) {
                             let (in_file, line) = &other.written_in;
                             return Err(refused(
@@ -614,8 +641,23 @@ fn machine(
     pictures: &[(String, Vec<u8>)],
     named: &mut BTreeMap<String, Arc<Vec<u8>>>,
 ) -> Result<Machine, Refused> {
-    let may_hold =
-        ["name", "kind", "address", "groups", "desktop", "programs", "shell", "collection", "served-by", "signs-in", "clipboard"];
+    let may_hold = [
+        "name",
+        "kind",
+        "address",
+        "groups",
+        "desktop",
+        "programs",
+        "shell",
+        "collection",
+        "served-by",
+        "signs-in",
+        "clipboard",
+        "console",
+        "account",
+        "pin",
+        "input",
+    ];
     let shape = "a machine is written as its name, its kind, its address and its ways in, beginning with “- name:”";
     let parts = Parts::of(file, node, &may_hold, "a machine", shape)?;
     let Some((name, _)) = parts.text("name", "a machine")? else { return Err(refused(file, node.line, "the machine has no name")) };
@@ -689,7 +731,40 @@ fn machine(
         return Err(refused(file, *line, format!("“{other}” is no address of a machine")));
     }
     let (signs_in, line, kept) = signs_in(&parts, file, of)?.unwrap_or((SignsIn::Typed, node.line, None));
+    let console = if let Some((over @ (Over::Kvm | Over::Serial), _)) = desktop {
+        if signs_in != SignsIn::Kept || shell.is_some() || !programs.is_empty() || collection.is_some() || parts.get("clipboard").is_some()
+        {
+            return Err(refused(file, node.line, format!("{name} needs a kept password and a console channel alone")));
+        }
+        let field =
+            |key: &str| parts.text(key, of)?.map(|(value, _)| value).ok_or_else(|| refused(file, node.line, format!("{name} needs {key}")));
+        let label = field("console")?;
+        let pin = field("pin")?.to_ascii_lowercase();
+        let account = field("account")?;
+        if label.is_empty()
+            || !label.chars().all(|c| c.is_alphanumeric() || " -_.()+&".contains(c))
+            || account.is_empty()
+            || account.chars().any(char::is_control)
+            || pin.len() != if over == Over::Kvm { 64 } else { 32 }
+            || !pin.bytes().all(|b| b.is_ascii_hexdigit())
+            || pin.bytes().all(|b| b == b'0')
+        {
+            return Err(refused(
+                file,
+                node.line,
+                format!("{name} needs a valid console name, controller account and channel identity pin"),
+            ));
+        }
+        let input = parts.texts("input", of)?.into_iter().map(|(group, _)| group).collect();
+        Some(Console { name: label, account, pin, input })
+    } else {
+        if ["console", "account", "pin", "input"].iter().any(|key| parts.get(key).is_some()) {
+            return Err(refused(file, node.line, "only a console channel takes a controller account, pin or input groups"));
+        }
+        None
+    };
     match signs_in {
+        SignsIn::Kept if console.is_some() => {}
         SignsIn::Kept => {
             if kind == Kind::Windows || !matches!(desktop, Some((Over::Vnc, _))) || !programs.is_empty() || collection.is_some() {
                 return Err(refused(
@@ -740,8 +815,10 @@ fn machine(
         }
         SignsIn::Typed => {}
     }
-    let clipboard = clipboard(&parts, file, of)?;
+    let clipboard =
+        if console.is_some() { Clipboard { to_the_machine: false, from_the_machine: false } } else { clipboard(&parts, file, of)? };
     Ok(Machine {
+        console,
         name,
         kind,
         address,
@@ -926,7 +1003,35 @@ fn is_an_address(text: &str) -> bool {
     }
 }
 
+/// A named physical console. Each of its channels is an independently authorised entry.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Console {
+    /// The common machine label.
+    pub name: String,
+    /// The controller login name.
+    pub account: String,
+    /// SHA-256 of the DER certificate for KVM or the wire GUID for SOL, in hex.
+    pub pin: String,
+    /// Of the people allowed to view the channel, these groups may send input.
+    pub input: Vec<String>,
+}
+
 impl Machine {
+    /// Whether a person already allowed to open this entry can operate it.
+    pub fn input_for(&self, groups: &[String]) -> bool {
+        self.console.as_ref().is_none_or(|channel| channel.input.iter().any(|wanted| groups.iter().any(|actual| same(wanted, actual))))
+    }
+
+    /// Only the channel name and the effective right go to the page.
+    pub fn visible_to(&self, groups: &[String]) -> Json {
+        let mut result = self.for_a_person();
+        if let (Some(console), Json::Object(fields)) = (&self.console, &mut result) {
+            fields.push(("console".into(), console.name.as_str().into()));
+            fields.push(("input".into(), self.input_for(groups).into()));
+        }
+        result
+    }
+
     /// Whether a rule that reaches this name reaches the machine: its own name, one of
     /// its groups, or the farm that publishes it.
     pub fn is_reached_as(&self, reached: &str) -> bool {
@@ -943,7 +1048,7 @@ impl Machine {
         let mut machine = Json::object([
             ("name", self.name.as_str().into()),
             ("kind", self.kind.written().into()),
-            ("address", self.address.as_str().into()),
+            ("address", if self.console.is_some() { "" } else { self.address.as_str() }.into()),
             ("groups", Json::List(self.groups.iter().map(|group| group.as_str().into()).collect())),
             ("desktop", self.desktop.map_or(Json::Null, |(over, port)| way(Some(over), port))),
             ("programs", Json::List(self.programs.iter().map(Program::for_a_person).collect())),
@@ -966,6 +1071,62 @@ impl Machine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn console_channels_need_separate_access_and_input_rules_and_hide_controller_details() {
+        let channels = "machines:
+  - name: build-01-kvm
+    kind: linux
+    address: controller.example
+    desktop: { over: kvm }
+    console: build-01
+    pin: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    account: viewer
+    input: [operators]
+    signs-in: { kept: front-panel }
+  - name: build-01-serial
+    kind: linux
+    address: controller.example
+    desktop: { over: serial }
+    console: build-01
+    pin: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    account: operator
+    signs-in: { kept: serial-line }
+rules:
+  - name: view
+    who: [viewers, operators]
+    reaches: build-01-kvm
+  - name: line
+    who: operators
+    reaches: build-01-serial
+";
+        let read = |s: &str| InForce::read(&files(&[("machines.yaml", s)]));
+        let register = read(channels).unwrap();
+        let viewers = ["viewers".to_string()];
+        assert_eq!(register.reached_by(&viewers).len(), 1);
+        let operators = ["operators".to_string()];
+        let allowed = register.reached_by(&operators);
+        assert_eq!(allowed.len(), 2);
+        let screen = allowed[0].0;
+        assert_eq!(screen.desktop, Some((Over::Kvm, 443)));
+        assert_eq!(allowed[1].0.desktop, Some((Over::Serial, 623)));
+        assert!(screen.input_for(&operators) && !screen.input_for(&viewers) && !allowed[1].0.input_for(&operators));
+        let json = screen.visible_to(&viewers);
+        assert_eq!(json.text_of("console"), Some("build-01"));
+        assert_eq!(json.get("input").and_then(Json::flag), Some(false));
+        for hidden in ["controller.example", "front-panel", "viewer", "aaaaaaa"] {
+            assert!(!json.write().contains(hidden));
+        }
+        for invalid in [
+            channels.replace("over: kvm", "over: rdp"),
+            channels.replace("account: viewer", "clipboard: both"),
+            channels.replace("signs-in: { kept: front-panel }", "shell: true"),
+            channels.replace("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "1234"),
+            channels.replacen("controller.example", "another.example", 1),
+        ] {
+            assert!(read(&invalid).is_err());
+        }
+    }
 
     #[test]
     fn a_desktop_over_vnc_signs_people_in_with_a_secret_away_keeps_which_its_entry_names() {

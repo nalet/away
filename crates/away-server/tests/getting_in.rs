@@ -18,6 +18,9 @@ use away_server::stand_in::SignInService;
 use away_server::told::{Database, DatabaseConnection, Farms, SignIn, Told};
 use away_server::Server;
 
+#[path = "mcp/session.rs"]
+mod mcp;
+
 /// The server, the sign-in service beside it, and what the server wrote.
 struct World {
     /// What the server and the sign-in service run on, for as long as the world is there.
@@ -66,6 +69,7 @@ fn world_with(change: impl FnOnce(&mut Told)) -> World {
     };
     let files = Some(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/files").into());
     let mut told = Told {
+        mcp: None,
         sign_in: Some(sign_in),
         contact: Some("it-help@example.com".to_string()),
         files,
@@ -125,11 +129,15 @@ struct Browser {
 
 impl Browser {
     fn ask(&mut self, method: &str, address: &str, headers: &[(&str, &str)]) -> Page {
+        self.send(method, address, headers, "")
+    }
+
+    fn send(&mut self, method: &str, address: &str, headers: &[(&str, &str)], body: &str) -> Page {
         let (origin, path) = match address.strip_prefix("http://").and_then(|rest| rest.split_once('/')) {
             Some((host, path)) => (host.to_string(), format!("/{path}")),
             None => (address.trim_start_matches("http://").to_string(), "/".to_string()),
         };
-        let mut request = format!("{method} {path} HTTP/1.1\r\nhost: {origin}\r\nconnection: close\r\ncontent-length: 0\r\n");
+        let mut request = format!("{method} {path} HTTP/1.1\r\nhost: {origin}\r\nconnection: close\r\ncontent-length: {}\r\n", body.len());
         let kept = self.cookies.entry(origin.clone()).or_default();
         if !kept.is_empty() {
             let sent: Vec<String> = kept.iter().map(|(name, value)| format!("{name}={value}")).collect();
@@ -139,6 +147,7 @@ impl Browser {
             request.push_str(&format!("{name}: {value}\r\n"));
         }
         request.push_str("\r\n");
+        request.push_str(body);
         let mut connection = TcpStream::connect(&origin).unwrap_or_else(|error| panic!("{origin} takes no connection: {error}"));
         connection.set_read_timeout(Some(Duration::from_secs(20))).expect("a time limit");
         connection.write_all(request.as_bytes()).expect("the request goes out");

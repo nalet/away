@@ -55,6 +55,11 @@ jobs:
           npm --prefix web ci --no-audit --no-fund
           npm --prefix web run build
 
+      - name: The optional controller viewer
+        run: |
+          npm --prefix adapters/ami ci --ignore-scripts --no-audit --no-fund
+          AWAY_CHROME_CHANNEL=chrome npm --prefix adapters/ami test
+
       - name: The code's form
         run: cargo fmt --all --check
 
@@ -83,7 +88,7 @@ jobs:
 
       - name: The chart, with each way in
         run: |
-          helm lint chart
+          bash chart/tests/console.sh
           helm template away chart --namespace away > /dev/null
           helm template away chart --namespace away --set ingress.enabled=true --set address=away.example.com > /dev/null
           helm template away chart --namespace away --set route.enabled=true --set address=away.example.com \

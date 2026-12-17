@@ -48,6 +48,9 @@ use crate::store::records::Record;
 use crate::store::{self, Store};
 use crate::told::{DatabaseConnection, SignIn, Told};
 
+#[path = "mcp/mod.rs"]
+pub(crate) mod mcp;
+
 /// The cookie that names a browser's sign-in.
 pub const SIGNED_IN: &str = "__Host-away";
 /// The cookie that ties a sign-in under way to the browser that began it.
@@ -92,6 +95,7 @@ type OfAFarm<'a> = (Option<&'a Machine>, Option<&'a Machine>, &'a [String]);
 
 /// Everything that getting in needs.
 pub struct GettingIn {
+    mcp: Option<mcp::Mcp>,
     contact: Option<String>,
     signing: Option<Signing>,
     register: Arc<Register>,
@@ -164,6 +168,7 @@ impl GettingIn {
             }
         };
         Ok(GettingIn {
+            mcp: told.mcp.map(mcp::Mcp::new).transpose()?,
             contact: told.contact,
             signing,
             register,
@@ -246,7 +251,8 @@ impl GettingIn {
             return plain(StatusCode::UNAUTHORIZED, "This is for people who are signed in.\n");
         };
         let (in_force, _) = self.register.in_force();
-        let machines: Vec<Json> = in_force.reached_by(&person.groups).into_iter().map(|(machine, _)| machine.for_a_person()).collect();
+        let machines: Vec<Json> =
+            in_force.reached_by(&person.groups).into_iter().map(|(machine, _)| machine.visible_to(&person.groups)).collect();
         answer(StatusCode::OK, "application/json", Json::object([("machines", Json::List(machines))]).write())
     }
 
@@ -743,6 +749,8 @@ impl GettingIn {
         }
         self.store_answers();
         let asked = Asked {
+            input: machine.input_for(&person.groups),
+            console: machine.console.clone(),
             session: session.clone(),
             person,
             sign_in: sign_in.to_string(),
@@ -759,6 +767,9 @@ impl GettingIn {
             program,
             at: time::now().as_secs(),
         };
+        if !self.bind_mcp(&named, &asked) {
+            return plain(StatusCode::FORBIDDEN, "The request to open this session is not authorised.\n");
+        }
         match self.sessions.ask(asked) {
             Ok(ticket) => answer(
                 StatusCode::OK,
@@ -796,6 +807,8 @@ impl GettingIn {
                 let allowed = current.is_some_and(|machine| {
                     machine.signs_in.select(Some(method)).is_some()
                         && machine.kept == asked.kept
+                        && machine.console == asked.console
+                        && machine.input_for(&asked.person.groups) == asked.input
                         && machine.address == asked.address
                         && machine.collection == asked.collection
                         && machine.served_by == asked.served_by
@@ -807,6 +820,7 @@ impl GettingIn {
                 });
                 if !allowed {
                     self.sessions.end(&asked.session);
+                    self.mcp_ended(&asked.session);
                     return plain(StatusCode::NOT_FOUND, "No session is asked for with this ticket.\n");
                 }
                 self.count_sessions();
@@ -827,6 +841,17 @@ impl GettingIn {
                             ("signs_in", method.into()),
                             ("clipboard", asked.clipboard.word().into()),
                             ("over", asked.over.written().into()),
+                            ("input", asked.input.into()),
+                            (
+                                "console",
+                                asked.console.as_ref().map_or(Json::Null, |c| {
+                                    Json::object([
+                                        ("name", c.name.as_str().into()),
+                                        ("account", c.account.as_str().into()),
+                                        ("pin", c.pin.as_str().into()),
+                                    ])
+                                }),
+                            ),
                             (
                                 "program",
                                 asked.program.as_ref().map_or(Json::Null, |(name, run)| {
@@ -838,6 +863,7 @@ impl GettingIn {
                 ]);
                 answer(StatusCode::OK, "application/json", says.write())
             }
+            "/internal/mcp-takeover" => self.mcp_takeover(said("session"), said("grant")).await,
             "/internal/told" => self.told(&said).await,
             "/internal/start" => self.start(said("session"), said("program")).await,
             "/internal/vouch" => self.vouch(said("session")).await,
@@ -890,13 +916,15 @@ impl GettingIn {
                     machine.name == running.machine
                         && machine.signs_in.select(Some(method)).is_some()
                         && machine.kept == running.kept
+                        && machine.console == running.console
+                        && machine.input_for(&person.groups) == running.input
                         && machine.address == running.address
                         && machine.collection == running.collection
                         && machine.served_by == running.served_by
                         && (match &running.program {
                             // a desktop over VNC is answered for where a kept secret signs in on it
                             None => machine.desktop.is_some_and(|(over, port)| {
-                                port == running.port && (over == Over::Rdp || (over == Over::Vnc && running.kept.is_some()))
+                                over == running.over && port == running.port && (over == Over::Rdp || running.kept.is_some())
                             }),
                             Some(program) => offers_program(machine, program, running.port),
                         })
@@ -1225,6 +1253,7 @@ impl GettingIn {
             }
             Some(what @ ("failed" | "ended")) => {
                 self.sessions.end(session);
+                self.mcp_ended(session);
                 self.count_sessions();
                 let seconds = time::now().as_secs().saturating_sub(running.since);
                 let details = match what {
@@ -1281,6 +1310,7 @@ impl GettingIn {
             return plain(StatusCode::FORBIDDEN, "Only Away's own pages sign out.\n");
         }
         if let Some((person, renewal)) = cookie(request, SIGNED_IN).and_then(|name| signing.sign_ins.end(name)) {
+            self.revoke_mcp(cookie(request, SIGNED_IN).unwrap_or_default(), &person).await;
             if let Some(renewal) = renewal {
                 signing.service.forget(&renewal).await;
             }

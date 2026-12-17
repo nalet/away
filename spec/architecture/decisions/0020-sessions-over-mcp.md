@@ -1,6 +1,6 @@
 # ADR-0020: Sessions over MCP
 
-**Status:** Proposed · 2026-12-17. The endpoint and tools are planned. Package 20 covers discovery, attaching, reading and disconnecting. Package 21 adds opening a session, writing and taking control back.
+**Status:** Proposed · 2026-12-17. The [initial implementation](../../../docs/mcp.md) includes all seven tools. Opening requires a connected browser. The full release checks remain open.
 
 ## Context
 

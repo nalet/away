@@ -29,7 +29,9 @@ use tokio_tungstenite::WebSocketStream;
 use crate::machine::{self, Area, CopiedFile, CopiedPicture, Desktop, Failure, Opened, Passes, Screen, Step, Wanted, Who, Why};
 use crate::shown::{Pixels, Shown};
 use crate::themselves::Domain;
-use crate::vnc;
+use crate::{console, sharing, vnc};
+
+mod serial;
 
 /// How long a browser gets to say which session it is, once its connection is open.
 const BEGINS_WITHIN: Duration = Duration::from_secs(10);
@@ -56,6 +58,7 @@ const BACK_WITHIN: Duration = Duration::from_secs(180);
 const PINGS_EVERY: Duration = Duration::from_secs(30);
 
 /// The server, as the gateway asks it.
+#[derive(Clone)]
 pub struct Server {
     client: Client,
     at: Address,
@@ -63,6 +66,12 @@ pub struct Server {
 
 /// A session the gateway took over: what names it, whose it is, and where the machine is.
 pub struct Taken {
+    /// The channel fixed by the server.
+    pub channel: String,
+    /// Whether input is allowed.
+    pub input: bool,
+    /// The controller label, account and identity, if this is a physical channel.
+    pub console: Option<(String, String, String)>,
     /// What names the session.
     pub session: String,
     /// The machine, by its name.
@@ -98,7 +107,7 @@ impl Server {
         Server { client, at }
     }
 
-    async fn ask(&self, path: &str, says: &[(&str, &str)]) -> Result<(u16, Json), String> {
+    pub(crate) async fn ask(&self, path: &str, says: &[(&str, &str)]) -> Result<(u16, Json), String> {
         let at = Address { path: path.to_string(), ..self.at.clone() };
         let got = self.client.send_form(&at, says, None).await.map_err(|failed| format!("the server: {failed}"))?;
         let said = std::str::from_utf8(&got.body).ok().and_then(|text| Json::read(text).ok()).unwrap_or(Json::Null);
@@ -140,7 +149,23 @@ impl Server {
                 let subject = text(said.get("person"), "subject").unwrap_or_default();
                 let over_vnc = machine.and_then(|machine| machine.text_of("over")) == Some("vnc");
                 let kept = machine.and_then(|machine| machine.text_of("signs_in")) == Some("kept");
+                let channel = match machine.and_then(|m| m.text_of("over")) {
+                    Some("rdp") if program.is_some() => "remoteapp",
+                    Some(over @ ("rdp" | "vnc" | "kvm" | "serial")) => over,
+                    _ => return Err("unknown channel".into()),
+                };
+                let console = if matches!(channel, "kvm" | "serial") {
+                    let c = machine.and_then(|m| m.get("console"));
+                    let field = |name| text(c, name).filter(|s| !s.is_empty()).ok_or("missing controller configuration");
+                    Some((field("name")?, field("account")?, field("pin")?))
+                } else {
+                    None
+                };
+                let input = machine.and_then(|m| m.get("input")).and_then(Json::flag).unwrap_or(console.is_none());
                 Ok(Some(Taken {
+                    channel: channel.into(),
+                    input,
+                    console,
                     over_vnc,
                     kept,
                     restricted_admin,
@@ -183,6 +208,8 @@ impl Server {
 
 /// What a session needs of the gateway around it.
 pub struct Around {
+    /// Open sessions on this gateway only.
+    pub(crate) registry: sharing::Registry,
     /// The server, where the gateway is told of one.
     pub server: Option<Server>,
     /// The domain whose machines people are signed in on as themselves, where the
@@ -273,13 +300,24 @@ where
         .info("a session was taken over", &[("session", taken.session.as_str().into()), ("machine", taken.machine.as_str().into())]);
 
     // a desktop over VNC and one over RDP open in their own ways, and are shown in the same
-    let shown = match taken.over_vnc {
-        true => {
+    let shown = match taken.channel.as_str() {
+        "serial" => serial::open(&mut browser, server, &around, &taken).await,
+        "kvm" => {
+            let opened = async {
+                let password = controller_password(&mut browser, &around, &taken).await?;
+                let (_, account, pin) = taken.console.as_ref().ok_or_else(no_password)?;
+                let desktop = console::kvm::open(&taken.address, taken.port, pin, account, &password).await?;
+                Ok(Some(Open { desktop, served_by: None }))
+            }
+            .await;
+            shown(&mut browser, server, &around, &taken, screen, opened).await
+        }
+        "vnc" => {
             let opened =
                 open_over_vnc(&mut browser, &around, &taken).await.map(|opened| opened.map(|desktop| Open { desktop, served_by: None }));
             shown(&mut browser, server, &around, &taken, screen, opened).await
         }
-        false => {
+        _ => {
             let opened = open(&mut browser, server, &around, &taken, screen, layout).await;
             shown(&mut browser, server, &around, &taken, screen, opened).await
         }
@@ -295,6 +333,31 @@ where
         );
     }
     end(&mut browser, why).await;
+}
+
+fn no_password() -> Failure {
+    machine::failure(Step::SigningIn, Why::SignInRefused, "the kept console account is unavailable")
+}
+
+async fn controller_password<Connection: AsyncRead + AsyncWrite + Unpin>(
+    browser: &mut WebSocketStream<Connection>,
+    around: &Around,
+    taken: &Taken,
+) -> Result<Secret, Failure> {
+    tell(browser, ToBrowser::Step("reaching")).await.map_err(|()| no_password())?;
+    if !taken.kept || taken.console.is_none() {
+        return Err(no_password());
+    }
+    let issuer = around.issuer.as_ref().ok_or_else(no_password)?;
+    issuer.kept(&taken.session).await.map_err(|_| no_password())
+}
+
+fn channel_error(failed: &Failure) -> &'static str {
+    match failed.details.as_str() {
+        console::BUSY => "busy",
+        console::DISABLED => "disabled",
+        _ => why_word(failed.why),
+    }
 }
 
 /// A desktop that is open.
@@ -337,7 +400,18 @@ where
             let starts = taken.program.is_some().then_some(Starts { server, session: &taken.session, lines: &around.lines });
             let ended = match recorded {
                 Ok(200) => {
-                    show(browser, &mut desktop, screen, taken.clipboard, starts, Some((server, &taken.session)), around.stop.clone()).await
+                    let mut shared = around.registry.join(taken);
+                    show(
+                        browser,
+                        &mut desktop,
+                        screen,
+                        taken.clipboard,
+                        starts,
+                        Some((server, &taken.session)),
+                        around.stop.clone(),
+                        &mut shared,
+                    )
+                    .await
                 }
                 Ok(status) => Ended::Machine(format!("the server did not take the record that the desktop is open: status {status}")),
                 Err(why) => Ended::Machine(why),
@@ -355,7 +429,7 @@ where
         // the person gave up before the desktop was open
         Ok(None) => Some(("left", String::new())),
         Err(failed) => {
-            let (step, why) = (step_word(failed.step), why_word(failed.why));
+            let (step, why) = (step_word(failed.step), channel_error(&failed));
             around.lines.warn(
                 "a session did not open",
                 &[
@@ -716,6 +790,7 @@ struct Starts<'a> {
 
 /// Shows an open desktop to the browser, and passes keys and the pointer on, until one
 /// of the two sides ends it.
+#[allow(clippy::too_many_arguments)]
 async fn show<Connection, Of: Shown>(
     browser: &mut WebSocketStream<Connection>,
     desktop: &mut Of,
@@ -724,6 +799,7 @@ async fn show<Connection, Of: Shown>(
     starts: Option<Starts<'_>>,
     records: Option<(&Server, &str)>,
     mut stop: Stop,
+    shared: &mut sharing::Live,
 ) -> Ended
 where
     Connection: AsyncRead + AsyncWrite + Unpin,
@@ -784,6 +860,7 @@ where
             // while the machine shows a desktop of its own, the person sees all of it and
             // the session waits for them
             let whole = desktop.not_watched();
+            shared.windows(&windows, in_front, whole);
             if tell(browser, ToBrowser::Windows { windows: &windows, in_front, whole }).await.is_err() {
                 return Ended::BrowserGone;
             }
@@ -905,7 +982,9 @@ where
                 };
                 // the machine offers its desktop anew, at another size: the browser is
                 // told the size, and everything of the new picture is new to it
-                if desktop.resized() {
+                let resized=desktop.resized();
+                if resized || !areas.is_empty(){ shared.changed(); }
+                if resized {
                     (wide, high) = (desktop.picture().width, desktop.picture().height);
                     if tell(browser, ToBrowser::Desktop { width: wide as u16, height: high as u16, written }).await.is_err() {
                         return Ended::BrowserGone;
@@ -1011,24 +1090,33 @@ where
                     }
                 }
             }
+            Some(call) = shared.next() => {
+                if let Err(failed)=shared.graphical(call,desktop).await {return ended_by(failed);}
+            }
             told = said(browser) => match told {
+                Some(FromBrowser::Did(_) | FromBrowser::Window {..} | FromBrowser::Tray {..} | FromBrowser::Start(_)) if !shared.input() => {}
                 Some(FromBrowser::Did(did)) => {
+                    shared.local(records);
+                    shared.pointer(&did);
                     if let Err(failed) = desktop.did(&did).await {
                         return ended_by(failed);
                     }
                 }
                 Some(FromBrowser::Seen(number)) => seen = number,
                 Some(FromBrowser::Window { id, does }) => {
+                    shared.local(records);
                     if let Err(failed) = desktop.window(id, does).await {
                         return ended_by(failed);
                     }
                 }
                 Some(FromBrowser::Tray { window, icon, does }) => {
+                    shared.local(records);
                     if let Err(failed) = desktop.use_tray(window, icon, does).await {
                         return ended_by(failed);
                     }
                 }
                 Some(FromBrowser::Start(program)) => {
+                    shared.local(records);
                     // the server says whether the person may open it there, and what it is
                     let asked = match &starts {
                         Some(starts) => match starts.server.start(starts.session, &program).await {
@@ -1272,7 +1360,7 @@ impl Changed {
 /// Packs areas of the picture as PNG pictures, which every browser reads by itself and
 /// which lose nothing. The packing is work, and is done beside what waits for the
 /// machine and the browser.
-async fn packed(picture: Pixels<'_>, areas: Vec<Area>) -> Vec<(Area, Vec<u8>)> {
+pub(crate) async fn packed(picture: Pixels<'_>, areas: Vec<Area>) -> Vec<(Area, Vec<u8>)> {
     // the pixels of each area, as red, green and blue
     let cut: Vec<(Area, Vec<u8>)> = areas
         .into_iter()

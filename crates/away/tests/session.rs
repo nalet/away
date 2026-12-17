@@ -30,6 +30,9 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::WebSocketStream;
 
+#[path = "session/mcp.rs"]
+mod mcp;
+
 const KNOWN: &str = "CORP\\alex.urban";
 const PASSWORD: &str = "a password that exists for these tests alone";
 const DATABASE_PASSWORD: &str = "a password for this machine alone";
@@ -158,6 +161,10 @@ async fn world(name: &str) -> Option<World> {
 /// The same, with a domain whose Kerberos server is at this address: one machine more,
 /// `own-01`, on which people are signed in as themselves.
 async fn world_with(name: &str, kerberos: Option<&str>) -> Option<World> {
+    configured(name, kerberos, false).await
+}
+
+async fn configured(name: &str, kerberos: Option<&str>, share: bool) -> Option<World> {
     use away_winauth::kerberos::crypto::{Key, Kind};
     let database = a_database_of_its_own().await?;
     let password_of = |what: &str, salt: &[u8]| Key::from_password(Kind::Aes256, what, salt, 4096);
@@ -260,7 +267,9 @@ async fn world_with(name: &str, kerberos: Option<&str>) -> Option<World> {
     let away = format!("http://127.0.0.1:{}", free());
     let back = format!("{away}/sign-in/back");
     let service = SignInService::start("away", "s3cr:t", &back).await;
+    let (mcp, sharing) = if share { mcp::settings(free()) } else { (None, None) };
     let told = Told {
+        mcp,
         sign_in: Some(SignIn {
             public: Address::read(&away).expect("Away's address"),
             service: service::Settings {
@@ -399,6 +408,7 @@ async fn world_with(name: &str, kerberos: Option<&str>) -> Option<World> {
 
     let (gateway_stopper, stop) = stop::pair();
     let told = away_gateway::Told {
+        sharing,
         server: Some(Address::read(&format!("http://127.0.0.1:{}", internal.port())).unwrap()),
         authorities: None,
         restricted_admin: None,
@@ -1668,6 +1678,7 @@ async fn without_a_database_no_machine_is_opened() {
     let files = "machines:\n  - name: desk-01\n    kind: windows\n    address: desk-01.corp.example\n    desktop: true\nrules:\n  - name: staff-desks\n    who: [staff]\n    reaches: [desk-01]\n";
     std::fs::write(folder.0.join("machines.yaml"), files).expect("the files");
     let told = Told {
+        mcp: None,
         sign_in: Some(SignIn {
             public: Address::read(&away).expect("Away's address"),
             service: service::Settings {

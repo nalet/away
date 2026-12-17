@@ -25,6 +25,13 @@ for Away's own store. */}}
 {{- if or .Values.domain.name .Values.keptSecrets.secretName (include "away.keeps" .) -}}true{{- end -}}
 {{- end -}}
 
+{{/* A serial-only installation does not run a browser. */}}
+{{- define "away.viewer" -}}
+{{- range .Values.console.controllers -}}
+{{- if .kvm -}}true{{- break -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{/* The labels that pick this installation's pods, and one part of them. */}}
 {{- define "away.picks" -}}
 app.kubernetes.io/name: away
@@ -66,6 +73,7 @@ capabilities, so it fits the strictest profile a cluster has.
 {{- define "away.part" -}}
 {{- $name := printf "%s-%s" (include "away.name" .root) .part -}}
 {{- $values := index .root.Values .part -}}
+{{- $viewer := and (eq .part "gateway") (include "away.viewer" .root) -}}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -82,6 +90,11 @@ metadata:
     {{- include "away.labels" . | nindent 4 }}
 spec:
   replicas: 1
+  {{- if and (eq .part "gateway") .root.Values.mcp.enabled }}
+  # The control registry lives with this gateway's sessions, including during an update.
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "away.picks" . | nindent 6 }}
@@ -146,10 +159,44 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+        {{- if $viewer }}
+        - name: ami-viewer
+          image: {{ required "console.viewer.image is required for KVM" .root.Values.console.viewer.image | quote }}
+          imagePullPolicy: {{ .root.Values.image.pullPolicy }}
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+            {{- with .root.Values.console.viewer.seccompProfile }}
+            seccompProfile:
+              type: Localhost
+              localhostProfile: {{ . | quote }}
+            {{- end }}
+          volumeMounts:
+            - name: console
+              mountPath: /run/away/console
+            - name: viewer-tmp
+              mountPath: /tmp
+          {{- with .root.Values.console.viewer.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        {{- end }}
       {{- if .mounts }}
       volumes:
         {{- range .mounts }}
         - {{ toYaml .volume | indent 10 | trim }}
+        {{- end }}
+        {{- if $viewer }}
+        - name: viewer-tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
         {{- end }}
       {{- end }}
       {{- with .root.Values.nodeSelector }}

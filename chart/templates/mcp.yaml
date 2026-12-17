@@ -1,0 +1,109 @@
+{{- /* The private MCP listener and its client have their own credentials. The server
+mounts only the authority certificate. The gateway mounts only its leaf and key.
+Do not expose either secret to the console viewer or the issuer. */ -}}
+{{- if not (kindIs "bool" .Values.mcp.enabled) }}{{ fail "mcp.enabled must be true or false" }}{{ end -}}
+{{- if .Values.mcp.enabled -}}
+{{- if not .Values.networkRules.enabled }}{{ fail "MCP needs networkRules.enabled" }}{{ end -}}
+{{- if not .Values.signIn.service }}{{ fail "MCP needs signIn.service" }}{{ end -}}
+{{- if or (not (kindIs "slice" .Values.mcp.clients)) (not .Values.mcp.clients) (gt (len .Values.mcp.clients) 1024) -}}
+{{- fail "MCP needs 1 to 1024 rules in mcp.clients" -}}
+{{- end -}}
+{{- $seen := dict -}}
+{{- range $rule := .Values.mcp.clients -}}
+{{- if or (not (kindIs "map" $rule)) (omit $rule "client" "machine" "channel" "open" "write") -}}
+{{- fail "mcp.clients accepts only client, machine, channel, open and write" -}}
+{{- end -}}
+{{- range $field := list "client" "machine" "channel" -}}
+{{- $text := get $rule $field -}}
+{{- if or (not (kindIs "string" $text)) (not (trim $text)) (gt (len $text) 256) (contains "*" $text) (regexMatch "\\p{Cc}" $text) -}}
+{{- fail (printf "mcp.clients needs an explicit %s" $field) -}}
+{{- end -}}
+{{- end -}}
+{{- range $field := list "open" "write" -}}
+{{- if and (hasKey $rule $field) (not (kindIs "bool" (get $rule $field))) -}}
+{{- fail (printf "mcp.clients %s must be true or false" $field) -}}
+{{- end -}}
+{{- end -}}
+{{- if not (has $rule.channel (list "rdp" "remoteapp" "vnc" "kvm" "serial")) }}{{ fail "unknown MCP channel" }}{{ end -}}
+{{- if and $rule.open (not $rule.write) }}{{ fail "mcp.clients open requires write" }}{{ end -}}
+{{- $key := mustToJson (list $rule.client $rule.machine $rule.channel) -}}
+{{- if hasKey $seen $key }}{{ fail "duplicate client, machine and channel in mcp.clients" }}{{ end -}}
+{{- $_ := set $seen $key true -}}
+{{- end -}}
+{{- $base := include "away.name" . -}}
+{{- $gateway := printf "%s-gateway" $base -}}
+{{- $name := printf "%s-mcp-tls" $base -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $name | default dict -}}
+{{- $tls := $existing.data | default dict -}}
+{{- if not (and (index $tls "authority.pem") (index $tls "gateway.pem") (index $tls "gateway-key.pem")) -}}
+{{- $ca := genCA "Away MCP gateway" 3650 -}}
+{{- $names := list $gateway (printf "%s.%s" $gateway .Release.Namespace) (printf "%s.%s.svc" $gateway .Release.Namespace) -}}
+{{- $leaf := genSignedCert $gateway nil $names 3650 $ca -}}
+{{- $tls = dict "authority.pem" ($ca.Cert | b64enc) "gateway.pem" ($leaf.Cert | b64enc) "gateway-key.pem" ($leaf.Key | b64enc) -}}
+{{- end -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "away.labels" (dict "root" .) | nindent 4 }}
+type: Opaque
+data:
+  authority.pem: {{ index $tls "authority.pem" }}
+  gateway.pem: {{ index $tls "gateway.pem" }}
+  gateway-key.pem: {{ index $tls "gateway-key.pem" }}
+---
+{{- $authName := printf "%s-mcp-auth" $base }}
+{{- $auth := lookup "v1" "Secret" .Release.Namespace $authName | default dict }}
+{{- $shared := get ($auth.data | default dict) "secret" }}
+{{- if not $shared }}
+{{- $shared = randBytes 32 | sha256sum | b64enc }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $authName }}
+  labels:
+    {{- include "away.labels" (dict "root" .) | nindent 4 }}
+type: Opaque
+data:
+  secret: {{ $shared | quote }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $base }}-mcp-in
+  labels:
+    {{- include "away.labels" (dict "root" .) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "away.picks" (dict "root" . "part" "gateway") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "away.picks" (dict "root" . "part" "server") | nindent 14 }}
+      ports:
+        - {port: 8084, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $base }}-mcp-out
+  labels:
+    {{- include "away.labels" (dict "root" .) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "away.picks" (dict "root" . "part" "server") | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "away.picks" (dict "root" . "part" "gateway") | nindent 14 }}
+      ports:
+        - {port: 8084, protocol: TCP}
+{{- end }}

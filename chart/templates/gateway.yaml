@@ -34,7 +34,22 @@
 {{- $mounts = append $mounts (dict "at" "/run/away/restricted-admin" "volume" (dict "name" "restricted-admin" "secret" $secret)) -}}
 {{- end }}
 {{- end }}
-{{ include "away.part" (dict "root" . "part" "gateway" "port" 8081 "named" "sessions" "told" $told "mounts" $mounts) }}
+{{- if include "away.viewer" . }}
+{{- $mounts = append $mounts (dict "at" "/run/away/console" "volume" (dict "name" "console" "emptyDir" (dict "medium" "Memory" "sizeLimit" "1Mi"))) -}}
+{{- end }}
+{{- $more := list -}}
+{{- if .Values.mcp.enabled }}
+{{- $more = append $more (dict "name" "mcp-internal" "port" 8084) -}}
+{{- $told = append $told (dict "name" "AWAY_MCP_LISTEN" "value" "0.0.0.0:8084") -}}
+{{- $told = append $told (dict "name" "AWAY_MCP_CERTIFICATE_FILE" "value" "/run/away/mcp/gateway.pem") -}}
+{{- $told = append $told (dict "name" "AWAY_MCP_KEY_FILE" "value" "/run/away/mcp/gateway-key.pem") -}}
+{{- $told = append $told (dict "name" "AWAY_MCP_GATEWAY_SECRET_FILE" "value" "/run/away/mcp-auth/secret") -}}
+{{- $tls := dict "secretName" (printf "%s-mcp-tls" (include "away.name" .)) "items" (list (dict "key" "gateway.pem" "path" "gateway.pem") (dict "key" "gateway-key.pem" "path" "gateway-key.pem")) -}}
+{{- $mounts = append $mounts (dict "at" "/run/away/mcp" "volume" (dict "name" "mcp" "secret" $tls)) -}}
+{{- $auth := dict "secretName" (printf "%s-mcp-auth" (include "away.name" .)) -}}
+{{- $mounts = append $mounts (dict "at" "/run/away/mcp-auth" "volume" (dict "name" "mcp-auth" "secret" $auth)) -}}
+{{- end }}
+{{ include "away.part" (dict "root" . "part" "gateway" "port" 8081 "named" "sessions" "more" $more "told" $told "mounts" $mounts) }}
 ---
 apiVersion: v1
 kind: Service
@@ -49,3 +64,8 @@ spec:
     - name: sessions
       port: 8081
       targetPort: sessions
+    {{- if .Values.mcp.enabled }}
+    - name: mcp-internal
+      port: 8084
+      targetPort: mcp-internal
+    {{- end }}

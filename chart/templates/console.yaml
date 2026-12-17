@@ -1,0 +1,57 @@
+{{- /* Each destination has its own port list. Combining the lists across controllers
+would give every controller both channels, even where only one was allowed. */ -}}
+{{- if not (kindIs "slice" .Values.console.controllers) }}{{ fail "console.controllers must be a list" }}{{ end -}}
+{{- $profile := .Values.console.viewer.seccompProfile -}}
+{{- $part := "[a-zA-Z0-9_][a-zA-Z0-9_.-]*" -}}
+{{- $relative := printf "^(%s/)*%s$" $part $part -}}
+{{- if or (not (kindIs "string" $profile)) (eq (lower $profile) "unconfined") (and $profile (not (regexMatch $relative $profile))) -}}
+{{- fail "console.viewer.seccompProfile must be empty or the relative path of a Localhost seccomp profile" -}}
+{{- end -}}
+{{- if .Values.console.controllers -}}
+{{- if not .Values.networkRules.enabled }}{{ fail "console.controllers needs networkRules.enabled" }}{{ end -}}
+{{- if include "away.viewer" . -}}
+{{- range $port := .Values.networkRules.machinePorts -}}
+{{- if eq (toString $port) "443" }}{{ fail "grant KVM through console.controllers and remove 443 from networkRules.machinePorts" }}{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- $octet := "(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])" -}}
+{{- $host := printf "^(%s[.]){3}%s/32$" $octet $octet -}}
+{{- $seen := dict -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "away.name" . }}-controllers
+  labels:
+    {{- include "away.labels" (dict "root" .) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "away.picks" (dict "root" . "part" "gateway") | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    {{- range $controller := .Values.console.controllers }}
+    {{- if or (not (kindIs "map" $controller)) (omit $controller "cidr" "kvm" "serial") }}
+    {{- fail "console.controllers accepts only cidr, kvm and serial" }}
+    {{- end }}
+    {{- if or (not (kindIs "string" .cidr)) (not (regexMatch $host .cidr)) (hasKey $seen .cidr) }}
+    {{- fail "each console.controllers entry requires a unique IPv4 /32" }}
+    {{- end }}
+    {{- $_ := set $seen .cidr true }}
+    {{- range $field := list "kvm" "serial" }}
+    {{- if and (hasKey $controller $field) (not (kindIs "bool" (get $controller $field))) }}
+    {{- fail (printf "console.controllers %s must be true or false" $field) }}
+    {{- end }}
+    {{- end }}
+    {{- if not (or .kvm .serial) }}{{ fail "each controller needs kvm or serial" }}{{ end }}
+    - to:
+        - ipBlock:
+            cidr: {{ .cidr | quote }}
+      ports:
+        {{- if .kvm }}
+        - {port: 443, protocol: TCP}
+        {{- end }}
+        {{- if .serial }}
+        - {port: 623, protocol: UDP}
+        {{- end }}
+    {{- end }}
+{{- end }}

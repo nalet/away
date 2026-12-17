@@ -73,6 +73,7 @@ dependencies = [
 name = "away-gateway"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "away-gateway",
  "away-part",
  "away-rdp",
@@ -82,10 +83,12 @@ dependencies = [
  "away-wire",
  "futures-util",
  "getrandom 0.4.3",
+ "hmac",
  "hyper",
  "hyper-util",
  "png",
  "rustls",
+ "sha2",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",

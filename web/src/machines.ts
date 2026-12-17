@@ -4,8 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 
 export interface Way {
   port: number;
-  over?: 'rdp' | 'vnc';
+  over?: 'rdp' | 'vnc' | Channel;
 }
+
+export type Channel = 'kvm' | 'serial';
+export type Channels = Partial<Record<Channel, Machine>>;
 
 // A program of a Windows machine: its name, and where its icon is, where it has one.
 export interface Program {
@@ -22,6 +25,12 @@ export interface Machine {
   programs: Program[];
   shell: Way | null;
   collection: string | null;
+  // Each permitted channel arrives as its own entry. The page groups only those
+  // entries it received, and still requests each session under its own name.
+  console?: string;
+  input?: boolean;
+  channels?: Channels;
+  favouriteName?: string;
   native_rdp?: string;
   sign_in_methods?: ('restricted-admin-sso' | 'themselves')[];
 }
@@ -89,9 +98,22 @@ export function useAsked<Answer>(address: string): [Asked<Answer>, () => void] {
   return [answer, again];
 }
 
+export function groupedConsoles(entries: Machine[]): Machine[] {
+  const regular = entries.filter((entry) => entry.desktop?.over !== 'kvm' && entry.desktop?.over !== 'serial');
+  const byName = new Map(regular.map((entry) => [entry.name, entry]));
+  for (const entry of entries) {
+    const channel = entry.desktop?.over;
+    if ((channel !== 'kvm' && channel !== 'serial') || !entry.console) continue;
+    const label = entry.console;
+    const machine = byName.get(label) ?? { ...entry, name: label, favouriteName: entry.name, desktop: null };
+    byName.set(label, { ...machine, channels: { ...machine.channels, [channel]: entry } });
+  }
+  return [...byName.values()];
+}
+
 export function useMachines(): [Asked<Machine[]>, () => void] {
   const [answer, again] = useAsked<{ machines: Machine[] }>('/api/machines');
-  return [typeof answer === 'string' ? answer : answer.machines, again];
+  return [typeof answer === 'string' ? answer : groupedConsoles(answer.machines), again];
 }
 
 export function useInForce(): [Asked<InForce>, () => void] {
@@ -136,7 +158,8 @@ export function useFavourites(): Stars {
 // What a machine's desktop is reached over: what its files say, and otherwise RDP on a
 // Windows machine and VNC on every other.
 export function desktopOver(machine: Machine): 'rdp' | 'vnc' {
-  return machine.desktop?.over ?? (machine.kind === 'windows' ? 'rdp' : 'vnc');
+  const over = machine.desktop?.over;
+  return over === 'rdp' || over === 'vnc' ? over : machine.kind === 'windows' ? 'rdp' : 'vnc';
 }
 
 // Whether this version of Away opens a machine's desktop: it opens every desktop, over
@@ -185,7 +208,7 @@ export interface Entry {
 // administrator's files have them in. A machine that offers programs alone is seen as
 // its programs.
 export function entriesOf(machines: Machine[]): Entry[] {
-  const whole = machines.filter((machine) => machine.desktop || machine.shell).map((machine) => ({ machine, program: null }));
+  const whole = machines.filter((machine) => machine.desktop || machine.shell || machine.channels).map((machine) => ({ machine, program: null }));
   const programs = machines.flatMap((machine) => machine.programs.map((program) => ({ machine, program })));
   return [...whole, ...programs];
 }

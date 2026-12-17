@@ -113,6 +113,17 @@ impl std::fmt::Display for Wrong {
 
 /// Checks a token, and gives what it says.
 pub fn check(token: &str, keys: &Keys, expected: &Expected) -> Result<Json, Wrong> {
+    checked(token, keys, expected, false)
+}
+
+/// Checks a signed OAuth access token for this resource. The authorised client
+/// is distinct from the audience. The resource must separately authorise that
+/// client, its scopes and the person for each operation.
+pub fn check_access(token: &str, keys: &Keys, service: &str, resource: &str, now: u64) -> Result<Json, Wrong> {
+    checked(token, keys, &Expected { service, client: resource, number: None, now }, true)
+}
+
+fn checked(token: &str, keys: &Keys, expected: &Expected, access: bool) -> Result<Json, Wrong> {
     let mut parts = token.split('.');
     let (Some(head), Some(body), Some(signed), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
         return Err(Wrong::NotAToken);
@@ -176,14 +187,29 @@ pub fn check(token: &str, keys: &Keys, expected: &Expected) -> Result<Json, Wron
         Some(Json::List(several)) => {
             let among = several.iter().any(|one| one.text() == Some(expected.client));
             // made for several: it has to say that Away is the one it was handed to
-            among && (several.len() == 1 || says.text_of("azp") == Some(expected.client))
+            among && (access || several.len() == 1 || says.text_of("azp") == Some(expected.client))
         }
         _ => false,
     };
-    if !for_away || says.text_of("azp").is_some_and(|handed_to| handed_to != expected.client) {
+    if !for_away || (!access && says.text_of("azp").is_some_and(|handed_to| handed_to != expected.client)) {
         return Err(Wrong::Says("was made for somebody else"));
     }
     let time = |name: &str| says.get(name).and_then(Json::count);
+    if access {
+        // RFC 9068 access tokens and the sign-in service's Bearer JWTs. An
+        // ordinary ID token, even a signed one, cannot be used at a resource.
+        let access_type = matches!(says_of_itself.text_of("typ"), Some("at+jwt" | "application/at+jwt"))
+            || (says_of_itself.text_of("typ") == Some("JWT") && says.text_of("typ") == Some("Bearer"));
+        if !access_type || says.text_of("client_id").or_else(|| says.text_of("azp")).is_none_or(str::is_empty) {
+            return Err(Wrong::Says("is not a client access token"));
+        }
+        if time("exp").is_none_or(|until| until <= expected.now)
+            || time("iat").is_none_or(|issued| issued > expected.now)
+            || (says.get("nbf").is_some() && time("nbf").is_none_or(|from| from > expected.now))
+        {
+            return Err(Wrong::Says("is not valid at this time"));
+        }
+    }
     match time("exp") {
         Some(until) if until + CLOCKS_APART > expected.now => {}
         Some(_) => return Err(Wrong::Says("has run out")),
@@ -223,6 +249,22 @@ mod tests {
 
     fn expected() -> Expected<'static> {
         Expected { service: SERVICE, client: "away", number: Some("n-1"), now: NOW }
+    }
+
+    #[test]
+    fn the_resource_and_the_client_of_an_access_token_are_distinct() {
+        let signer = Signer::curve();
+        let keys = Keys::read(&signer.published());
+        let Json::Object(mut claims) = says() else { unreachable!() };
+        claims.push(("azp".to_string(), "workshop".into()));
+        let id = signer.sign(&Json::Object(claims.clone()));
+        assert!(check_access(&id, &keys, SERVICE, "away", NOW).is_err());
+        claims.push(("typ".to_string(), "Bearer".into()));
+        let access = signer.sign(&Json::Object(claims));
+        assert!(check_access(&access, &keys, SERVICE, "away", NOW).is_ok());
+        assert!(check_access(&access, &keys, SERVICE, "workshop", NOW).is_err());
+        assert!(check_access(&access, &keys, SERVICE, "away", NOW + 300).is_err());
+        assert!(check(&access, &keys, &expected()).is_err());
     }
 
     /// The same claims with one changed, or taken away where the new value is nothing.

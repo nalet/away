@@ -266,6 +266,12 @@ fn public(getting_in: Arc<GettingIn>) -> Answers {
     Arc::new(move |request| {
         let getting_in = getting_in.clone();
         Box::pin(async move {
+            if matches!(
+                request.uri().path(),
+                "/mcp" | "/.well-known/oauth-protected-resource/mcp" | "/.well-known/oauth-protected-resource" | "/api/mcp"
+            ) {
+                return for_a_browser(getting_in.mcp_request(request).await);
+            }
             // what an administrator's browser sealed comes as the request's body
             if request.uri().path() == "/api/kept" && request.method() == Method::PUT {
                 return for_a_browser(getting_in.keep(request).await);

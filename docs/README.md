@@ -1,10 +1,7 @@
 # Documentation
 
-Away is being built, and there is nothing to install or to run yet. What
-exists is its [specification](../spec/README.md): what Away is for, what it has
-to do, what it looks like, how it is built and in what order. The owner agreed
-to it on 14 November 2026, and [the work packages](../spec/plan/README.md) say
-how far the build is.
+The [specification](../spec/README.md) describes the product and its goals.
+The guides below cover the parts available in the current source.
 
 | To | Read |
 |---|---|
@@ -18,18 +15,16 @@ how far the build is.
 | see in what order it is built | [the work packages](../spec/plan/README.md) |
 | change any of it | [changing the model](./model.md) |
 
-What is built so far: the program with its three parts, the chart and the
-pipelines; Away's own RDP code, proven against real machines; signing in, and
-the frame of the pages; the machines and the rules as files, with home
-showing each person the machines a rule gives them; and the first sessions: a
-Windows desktop and the programs of a Windows machine, of one machine or of a
-farm of machines, open in the browser with a name and a password the person
-types. Shells and other desktops are not opened yet.
+The browser opens RDP and VNC desktops, RemoteApp programs and physical
+consoles. The optional MCP endpoint shares an authorised session. Shell
+sessions remain planned.
 
 | To | Read |
 |---|---|
 | install what there is | [installing Away](./install.md) |
 | write the machines and the rules | [the machines and the rules](./machines.md) |
+| open the screen or serial port of a physical machine | [physical console](./console.md) |
+| let an assistant see or control a session | [sharing a session over MCP](./mcp.md) |
 | build it from its source, test it, and check a published image | [building and checking Away](./build.md) |
 | see what it is built from | [the libraries](./libraries.md) |
 | report a security hole | [in private](../SECURITY.md) |

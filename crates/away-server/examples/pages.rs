@@ -175,6 +175,7 @@ async fn main() -> std::io::Result<()> {
     }
 
     let told = Told {
+        mcp: None,
         sign_in: Some(SignIn {
             public: Address::read(&away).expect("Away's address on this machine"),
             service: service::Settings {
@@ -212,6 +213,7 @@ async fn main() -> std::io::Result<()> {
         let pages = server.bound().address.expect("the server's address");
         let internal = server.internal_address().expect("the address the gateway asks the server at");
         let told = away_gateway::Told {
+            sharing: None,
             server: Some(Address::read(&format!("http://127.0.0.1:{}", internal.port())).expect("the server's address")),
             authorities: None,
             restricted_admin: None,

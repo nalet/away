@@ -11,9 +11,11 @@
 //! | `AWAY_SERVER` | where the gateway asks the server: `https://away-server:8082`. Without it no session opens |
 //! | `AWAY_SERVER_AUTHORITIES_FILE` | the certificate of the authority that secures that address, as PEM |
 
+mod console;
 pub mod machine;
 pub mod restricted_admin;
 pub mod session;
+pub mod sharing;
 mod shown;
 #[cfg(feature = "stand-in")]
 pub mod stand_in;
@@ -51,6 +53,8 @@ const LONGEST_FROM_A_BROWSER: usize = 64 * 1024;
 /// What an installation tells the gateway.
 #[derive(Clone, Debug, Default)]
 pub struct Told {
+    /// The optional private interface for the server's MCP requests.
+    pub sharing: Option<sharing::Settings>,
     /// Where the gateway asks the server. Without it no session opens.
     pub server: Option<Address>,
     /// The certificate of the authority that secures that address, as PEM.
@@ -121,7 +125,8 @@ impl Told {
                 read("AWAY_ISSUER_AUTHORITIES_FILE")?,
             )),
         };
-        Ok(Told { server, authorities, domain, issuer, restricted_admin })
+        let sharing = sharing::Settings::read(&variable, &file)?;
+        Ok(Told { server, authorities, domain, issuer, restricted_admin, sharing })
     }
 }
 
@@ -129,6 +134,7 @@ impl Told {
 pub struct Gateway {
     part: Part,
     sessions: Listener,
+    sharing: Option<(Listener, Answers)>,
     health: Listener,
     around: Arc<Around>,
 }
@@ -178,7 +184,13 @@ impl Gateway {
         };
         let sessions = part.listen("sessions", &settings.address).await?;
         let health = part.listen("health", &settings.health_address).await?;
+        let registry = sharing::Registry::default();
+        let sharing = match told.sharing {
+            None => None,
+            Some(settings) => Some(settings.bind(&part, registry.clone()).await?),
+        };
         let around = Arc::new(Around {
+            registry,
             server,
             domain,
             issuer,
@@ -187,7 +199,7 @@ impl Gateway {
             stop: part.stop.clone(),
             running: Arc::default(),
         });
-        Ok(Gateway { part, sessions, health, around })
+        Ok(Gateway { part, sessions, health, around, sharing })
     }
 
     /// The addresses it is bound to.
@@ -200,7 +212,9 @@ impl Gateway {
     /// open them again by themselves.
     pub async fn run(self) {
         let running = self.around.running.clone();
-        self.part.run(self.health, vec![(self.sessions, sessions(self.around))]).await;
+        let mut addresses = vec![(self.sessions, sessions(self.around))];
+        addresses.extend(self.sharing);
+        self.part.run(self.health, addresses).await;
         let until = tokio::time::Instant::now() + SESSIONS_END_WITHIN;
         while running.load(std::sync::atomic::Ordering::SeqCst) > 0 && tokio::time::Instant::now() < until {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;

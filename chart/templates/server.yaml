@@ -119,6 +119,19 @@ binaryData:
 {{- $keeping := dict "secretName" (include "away.keepingSecret" .) "items" (list (dict "key" "certificate.pem" "path" "certificate.pem")) -}}
 {{- $mounts = append $mounts (dict "at" "/run/away/keeping" "volume" (dict "name" "keeping" "secret" $keeping)) -}}
 {{- end }}
+{{- if .Values.mcp.enabled }}
+{{- /* Keep the client and machine names literal through kubelet's $(VAR) expansion. */ -}}
+{{- $clients := mustToJson .Values.mcp.clients | replace "$" "\\u0024" -}}
+{{- if ge (len (printf "AWAY_MCP_CLIENTS=%s" $clients)) 131072 }}{{ fail "mcp.clients exceeds the 128 KiB environment entry limit" }}{{ end -}}
+{{- $told = append $told (dict "name" "AWAY_MCP_CLIENTS" "value" $clients) -}}
+{{- $told = append $told (dict "name" "AWAY_MCP_GATEWAY" "value" (printf "https://%s-gateway:8084/internal/mcp" (include "away.name" .))) -}}
+{{- $told = append $told (dict "name" "AWAY_MCP_GATEWAY_AUTHORITIES_FILE" "value" "/run/away/mcp/authority.pem") -}}
+{{- $told = append $told (dict "name" "AWAY_MCP_GATEWAY_SECRET_FILE" "value" "/run/away/mcp-auth/secret") -}}
+{{- $tls := dict "secretName" (printf "%s-mcp-tls" (include "away.name" .)) "items" (list (dict "key" "authority.pem" "path" "authority.pem")) -}}
+{{- $mounts = append $mounts (dict "at" "/run/away/mcp" "volume" (dict "name" "mcp" "secret" $tls)) -}}
+{{- $auth := dict "secretName" (printf "%s-mcp-auth" (include "away.name" .)) -}}
+{{- $mounts = append $mounts (dict "at" "/run/away/mcp-auth" "volume" (dict "name" "mcp-auth" "secret" $auth)) -}}
+{{- end }}
 {{ include "away.part" (dict "root" . "part" "server" "port" 8080 "named" "http" "more" (list (dict "name" "internal" "port" 8082)) "told" $told "mounts" $mounts) }}
 ---
 apiVersion: v1

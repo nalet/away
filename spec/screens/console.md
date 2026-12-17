@@ -5,6 +5,10 @@ physical screen or serial port. This chapter draws both in one session. It
 also shows how you can let an AI assistant see a session or work in it
 through the Model Context Protocol (MCP).
 
+The [console guide](../../docs/console.md) and [MCP guide](../../docs/mcp.md)
+describe the current implementation. In this build, approving Write gives
+initial control and opening a session uses the approving browser.
+
 These are proposed screens for [the physical console](../capabilities/session.md#the-physical-console)
 and [sessions over MCP](../capabilities/app.md#sessions-over-mcp).
 You can use the console yourself. You can also share a desktop, programs or

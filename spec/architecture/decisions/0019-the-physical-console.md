@@ -1,6 +1,6 @@
 # ADR-0019: The physical console
 
-**Status:** Proposed · 2026-12-17. Neither channel is built. Package 17 tests both channels on two controller families.
+**Status:** Proposed · 2026-12-17. An [initial implementation](../../../docs/console.md) opens both channels. Package 17 still needs a running test machine for video and input checks.
 
 ## Context
 
