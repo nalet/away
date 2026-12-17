@@ -23,8 +23,20 @@ export async function input(page, events) {
     if (kind === 'key' || kind === 'char') {
       const safe = await page.evaluate(() => {
         const target = document.activeElement;
-        return document.querySelector('canvas#kvm') && (!target || target === document.body ||
-          target.matches('canvas#kvm,canvas#cursor_canvas')) && !document.querySelector('.modal.in,[role=dialog]:not([aria-hidden=true])');
+        const canvas = document.querySelector('canvas#kvm');
+        if (!canvas || document.querySelectorAll('#kvm').length !== 1 ||
+          document.querySelector('.modal.in,[role=dialog]:not([aria-hidden=true]),[role=alertdialog]:not([aria-hidden=true]),dialog[open]')) return false;
+        if (!target || target === document.body || target === canvas || target.matches('canvas#cursor_canvas')) return true;
+        // AMI H5Viewer focuses a transparent keyboard input in the display
+        // container. It is never a login field or part of a controller form.
+        if (!target.matches('input#kvm_textbox') || target.type !== 'text' || target.form ||
+          target.hasAttribute('form') || target.readOnly || target.disabled || target.closest('form, [role=dialog], [role=alertdialog]') ||
+          document.querySelectorAll('#kvm_textbox').length !== 1 || getComputedStyle(target).opacity !== '0' ||
+          !target.parentElement?.matches('div') || !target.parentElement.contains(canvas)) return false;
+        const { left, top, width, height } = canvas.getBoundingClientRect();
+        if (!width || !height) return false;
+        const front = document.elementFromPoint(left + width / 2, top + height / 2);
+        return front === canvas || !!front?.matches('canvas#cursor_canvas');
       });
       if (!safe) throw Error('focus');
       if (kind === 'char') {

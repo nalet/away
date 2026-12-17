@@ -6,6 +6,12 @@ The pointer belongs to the screen. On a phone, switch panes to see the
 other connection. A disconnected pane cannot receive input. A busy serial
 line stays with its current user.
 
+If a powered-on machine shows **No Signal**, wait for the controller to
+finish opening, select **use keyboard here** on the screen pane and move
+the pointer over the picture. A sleeping display may take a few seconds
+to wake. If another viewer already controls the screen, use that viewer
+or wait for it to disconnect. Away never takes over a controller session.
+
 The screen comes from the controller's AMI HTML5 viewer. Serial uses IPMI
 2.0 Serial over LAN (SOL), with authenticated encryption using cipher suite
 17. The controller decides which physical UART it carries. To see COM1, the
