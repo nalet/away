@@ -306,10 +306,32 @@ jobs:
           provenance: false
           sbom: false
 
+      # Use the existing public package and a distinct, versioned tag. The
+      # viewer has its own Dockerfile, dependency lock and build context.
+      - name: Publish the optional AMI console viewer
+        id: viewer
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: adapters/ami
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.name.outputs.image }}:ami-${{ steps.name.outputs.version }}
+          provenance: false
+          sbom: false
+
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
 
-      - name: Sign the image
-        run: cosign sign --yes "${{ steps.name.outputs.image }}@${{ steps.image.outputs.digest }}"
+      - name: Sign both images by digest
+        run: |
+          cosign sign --yes "${{ steps.name.outputs.image }}@${{ steps.image.outputs.digest }}"
+          cosign sign --yes "${{ steps.name.outputs.image }}@${{ steps.viewer.outputs.digest }}"
+
+      - name: Record how the viewer was built
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.name.outputs.image }}
+          subject-digest: ${{ steps.viewer.outputs.digest }}
+          push-to-registry: true
 
       - name: Record how the image was built
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -361,7 +383,8 @@ jobs:
             echo "| | |"
             echo "|---|---|"
             echo "| Image | \`$IMAGE:$VERSION\` |"
-            echo "| Its digest | \`$DIGEST\` |"
+            echo "| Viewer | \`$IMAGE:ami-$VERSION\` |"
+            echo "| App digest | \`$DIGEST\` |"
             echo "| Chart | \`oci://$CHARTS/away\`, version \`$VERSION\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -385,7 +408,7 @@ jobs:
 
       - name: The image and the chart are signed by this pipeline
         run: |
-          for signed in "$IMAGE:$VERSION" "$CHARTS/away:$VERSION"; do
+          for signed in "$IMAGE:$VERSION" "$IMAGE:ami-$VERSION" "$CHARTS/away:$VERSION"; do
             cosign verify "$signed" --certificate-identity-regexp "$SIGNED_BY" \
               --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
             echo "signed: $signed"

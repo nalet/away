@@ -73,9 +73,10 @@ rules:
 
 ## Install the optional viewer
 
-Serial is part of the Rust gateway. For KVM, build the viewer separately
-from the repository root with `make viewer`. The image is tagged
-`away-ami:dev`. Supply a registry reference for that image in the chart.
+Serial is part of the Rust gateway. For KVM, use the signed
+`ghcr.io/nalet/away:ami-<version>` image with the same version as the
+published chart. Supply its verified digest in the chart values. For a
+local build, `make viewer` creates `away-ami:dev` from the repository root.
 The following example assumes sign-in, PostgreSQL, kept passwords and
 network rules are already configured.
 
