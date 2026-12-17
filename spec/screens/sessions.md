@@ -14,6 +14,12 @@ It draws what the first release holds of
 [Opening a machine](../capabilities/session.md#opening-a-machine) for several
 sessions at once.
 
+Under the [MCP proposal](./console.md#185-letting-a-client-join), the list
+also includes sessions an assistant opened for you. The card names the
+client, the shared channel, its rights, who has control and the time left.
+Opening the card lets you watch without interrupting input. You can take
+back control or stop sharing from the card or the session itself.
+
 ## 9.1 The open sessions
 
 ![The sessions view: three cards side by side, each with a small picture of a session, the machine's name, what it is, who one is there, how long it has been open, a go to button and a menu. The second card says: in another tab.](img/sessions-computer.png)

@@ -22,7 +22,7 @@ own-language,work,The interface in one's own language,choose-language,
 without-a-mouse,work,Usable with the keyboard alone and with a screen reader,use-without-mouse,
 an-app,work,An app to install instead of the browser,use-installed-app ; add-to-home-screen,
 own-devices,work,"One's own camera, USB devices and smart cards on the machine",use-camera ; use-own-devices,
-other-targets,work,"Other kinds of target: a serial console, a database, a web page",open-other-kinds,
+other-targets,work,"Open Telnet, a database or a web page",open-other-kinds,
 one-sign-in,get-in,"Sign in once, with the organisation's own sign-in",sign-in ; stay-signed-in,
 sign-in-runs-out,get-in,A sign-in that runs out ends no work,sign-in-again,
 windows-no-password,get-in,No second password on a Windows machine in a domain,be-oneself-on-machine ; connect-domain-authority,
@@ -98,3 +98,12 @@ what-runs-is-what-was-built,trust,Check that what runs is what the project built
 build-it-oneself,trust,Build it oneself and run its tests,build-from-source ; run-its-tests,
 tells-nobody,trust,It tells nobody what is done with it,call-nobody-else,
 a-hole-reported,trust,A security hole can be reported in private,report-in-private,
+before-start,console,See and control the machine at a boot prompt,open-kvm ; follow-video ; register-console,The controller can still answer when the operating system cannot
+serial-alone,console,Follow startup and answer a prompt through the serial port,open-serial ; scroll-back ; select-shell-text,Requires output redirected to the port served by the controller
+both-channels,console,Keep watching both channels without sending a key twice,split-console ; focus-console ; console-busy ; end-console,One screen at a time on a phone
+console-rights,console,Allow console access independently of desktop access,register-console ; allow-console,
+assistant-join,delegate,Let a named assistant find and join just the sessions I allow,mcp-list ; mcp-grant ; mcp-attach ; mcp-disconnect ; allow-mcp,
+assistant-open,delegate,Have an assistant open an allowed session and watch it work,mcp-open ; mcp-presence,Opening a program needs permission to start that program
+assistant-read,delegate,Let an assistant inspect a picture or read text without typing,mcp-read-picture ; mcp-read-text ; mcp-grant,
+assistant-write,delegate,Let an assistant operate a screen and send input to a shell or serial port,mcp-write-picture ; mcp-write-text ; mcp-once,Input goes to one named channel and uses the same session as the person
+assistant-stop,delegate,"Take back control, stop sharing and check who did what",mcp-reclaim ; mcp-pause ; mcp-stop ; record-mcp,Taking control back leaves the client with only its existing right to read

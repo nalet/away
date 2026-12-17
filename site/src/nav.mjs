@@ -78,6 +78,7 @@ const SECTIONS = [
       ['spec/screens/admin-status.md', '15 administration: status'],
       ['spec/screens/errors.md', '16 when something goes wrong'],
       ['spec/screens/words.md', '17 words'],
+      ['spec/screens/console.md', '18 physical console and mcp'],
     ],
   },
   {
@@ -105,6 +106,11 @@ const SECTIONS = [
       ['spec/architecture/decisions/0013-built-tested-signed-by-the-pipelines.md', '0013 the pipelines'],
       ['spec/architecture/decisions/0014-a-farm-says-what-it-publishes.md', '0014 a farm says what it publishes'],
       ['spec/architecture/decisions/0015-a-widely-used-database-client.md', '0015 the database client'],
+      ['spec/architecture/decisions/0016-a-picture-that-moves.md', '0016 a picture that moves'],
+      ['spec/architecture/decisions/0017-away-keeps-the-secrets-of-machines-sealed.md', '0017 sealed machine passwords'],
+      ['spec/architecture/decisions/0018-the-farms-machines-say-what-is-open-on-them.md', '0018 open sessions on a farm'],
+      ['spec/architecture/decisions/0019-the-physical-console.md', '0019 the physical console'],
+      ['spec/architecture/decisions/0020-sessions-over-mcp.md', '0020 sessions over mcp'],
     ],
   },
   {

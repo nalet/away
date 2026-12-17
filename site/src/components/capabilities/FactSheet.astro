@@ -98,7 +98,7 @@ const wayLabel = (k: string) => (k === 'away' ? 'Away itself' : (m.where.find((w
 		)
 	}
 
-	{(carriedBy.length > 0 || builtIn.length > 0) && <h2 id="built">Built</h2>}
+	{(carriedBy.length > 0 || builtIn.length > 0) && <h2 id="built">Implementation</h2>}
 	{
 		carriedBy.length > 0 && (
 			<p>
@@ -112,8 +112,9 @@ const wayLabel = (k: string) => (k === 'away' ? 'Away itself' : (m.where.find((w
 				{builtIn.map((b: any) => (
 					<li>
 						<a href={b.pack.url}>
-							Work package {b.pack.no}: {b.pack.package}
+							Work package {b.pack.no} · {b.pack.package}
 						</a>
+						{b.pack.state === 'proposed' && <span class="capsheet-chip" data-tone="neutral">proposed</span>}
 						{!b.all && (
 							<span class="capsheet-chip" data-tone="neutral">
 								{b.ways.map(wayLabel).join(', ')}
@@ -128,11 +129,11 @@ const wayLabel = (k: string) => (k === 'away' ? 'Away itself' : (m.where.find((w
 	{
 		decidedBy.length > 0 && (
 			<p class="capsheet-quiet">
-				Governed by{' '}
+				Decision records{' '}
 				{decidedBy.map((d: any, i: number) => (
 					<>
 						{i > 0 && ', '}
-						<a href={d.url}>ADR-{d.adr}</a>
+						<a href={d.url}>ADR-{d.adr}</a>{d.status === 'Proposed' && ' (proposed)'}
 					</>
 				))}
 				.

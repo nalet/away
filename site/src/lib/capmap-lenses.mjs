@@ -7,6 +7,8 @@ export const WAYS = [
   ['rdp', 'RDP'],
   ['vnc', 'VNC'],
   ['ssh', 'SSH'],
+  ['kvm', 'KVM'],
+  ['sol', 'SOL'],
   ['away', 'Away itself'],
 ];
 

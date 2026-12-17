@@ -22,12 +22,12 @@ says which.
 | Switch between the programs open on a machine, each in a window of its own | `session-view` `gateway` `rdp` | [7](../plan/README.md#7-programs) | `switch-programs` |
 | See a machine's open windows in a list beside them, and bring one to the front, also one made small | `session-view` `gateway` `rdp` | [7](../plan/README.md#7-programs) | `list-open-windows` |
 | Open a shell on a machine | `web` `session-view` `gateway` `ssh` `shell-screen` | [8](../plan/README.md#8-a-shell) | `open-shell` |
-| Keep several machines open at once and move between them | `web` `session-view` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [9](../plan/README.md#9-sessions-as-they-run) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `open-several` |
-| Open a session in a browser tab or window of its own | `web` `session-view` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [9](../plan/README.md#9-sessions-as-they-run) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `open-in-own-tab` |
-| See how far a connection has come, and which step failed and why | `session-view` `gateway` `wire` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `see-connecting-steps` |
-| Come back to a session by itself after the connection dropped | `session-view` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [9](../plan/README.md#9-sessions-as-they-run) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `reconnect-by-itself` |
+| Keep several machines open at once and move between them | `web` `session-view` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [9](../plan/README.md#9-sessions-as-they-run) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC), [18](../plan/README.md#18-the-physical-screen) (KVM), [19](../plan/README.md#19-serial-and-the-split-view) (SOL) | `open-several` |
+| Open a session in a browser tab or window of its own | `web` `session-view` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [9](../plan/README.md#9-sessions-as-they-run) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC), [18](../plan/README.md#18-the-physical-screen) (KVM), [19](../plan/README.md#19-serial-and-the-split-view) (SOL) | `open-in-own-tab` |
+| See how far a connection has come, and which step failed and why | `session-view` `gateway` `wire` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC), [18](../plan/README.md#18-the-physical-screen) (KVM), [19](../plan/README.md#19-serial-and-the-split-view) (SOL) | `see-connecting-steps` |
+| Come back to a session by itself after the connection dropped | `session-view` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [9](../plan/README.md#9-sessions-as-they-run) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC), [18](../plan/README.md#18-the-physical-screen) (KVM), [19](../plan/README.md#19-serial-and-the-split-view) (SOL) | `reconnect-by-itself` |
 | Leave a session running while the browser is closed, and pick it up again | `web` `gateway` `server` `smb` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `keep-while-away` |
-| See why a session ended, and open it again from there | `web` `session-view` `server` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `see-why-ended` |
+| See why a session ended, and open it again from there | `web` `session-view` `server` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC), [18](../plan/README.md#18-the-physical-screen) (KVM), [19](../plan/README.md#19-serial-and-the-split-view) (SOL) | `see-why-ended` |
 | See that a desktop is in use by someone else, where opening it would take it from them or show their screen | `web` `server` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `see-in-use` |
 | Reach a farm of Windows machines through its broker and land on the right one | `gateway` `rdp` | [6](../plan/README.md#6-a-desktop-over-rdp) | `follow-broker` |
 | Take the licence that a machine for many people hands every client | `gateway` `rdp` | [6](../plan/README.md#6-a-desktop-over-rdp) | `take-licence` |
@@ -40,8 +40,8 @@ says which.
 
 | Capability | Carried by | Built in package | Key |
 |---|---|---|---|
-| Fit the machine's screen to the window, and follow when its size changes | `session-view` `gateway` `picture` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `fit-to-window` |
-| Fill the whole screen with a session | `session-view` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `fill-screen` |
+| Fit the machine's screen to the window, and follow when its size changes | `session-view` `gateway` `picture` `kvm` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC), [18](../plan/README.md#18-the-physical-screen) (KVM) | `fit-to-window` |
+| Fill the whole screen with a session | `session-view` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC), [18](../plan/README.md#18-the-physical-screen) (KVM), [19](../plan/README.md#19-serial-and-the-split-view) (SOL) | `fill-screen` |
 | Show a sharp picture on a high-density screen | `session-view` `gateway` `rdp` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH) | `sharp-on-dense-screen` |
 | Show a screen at rest exactly, pixel for pixel | `session-view` `gateway` `picture` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `exact-at-rest` |
 | Give up detail while the picture moves or the line is slow, and restore it after | `session-view` `gateway` `picture` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `adapt-to-line` |
@@ -53,10 +53,10 @@ says which.
 | Capability | Carried by | Built in package | Key |
 |---|---|---|---|
 | Type with one's own keyboard layout, whatever the machine's is | `session-view` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `type-in-own-layout` |
-| Send the key combinations a browser or a device keeps for itself, from a menu | `session-view` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `send-kept-keys` |
-| Give every key to the machine while a session fills the screen | `session-view` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `give-all-keys` |
+| Send the key combinations a browser or a device keeps for itself, from a menu | `session-view` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC), [18](../plan/README.md#18-the-physical-screen) (KVM) | `send-kept-keys` |
+| Give every key to the machine while a session fills the screen | `session-view` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC), [18](../plan/README.md#18-the-physical-screen) (KVM) | `give-all-keys` |
 | Use a Mac keyboard on a Windows machine and the reverse, with the keys where the hands expect them | `session-view` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `map-modifier-keys` |
-| Use every mouse button and the wheel, in both directions | `session-view` `gateway` `shell-screen` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `use-mouse-fully` |
+| Use every mouse button and the wheel, in both directions | `session-view` `gateway` `shell-screen` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC), [18](../plan/README.md#18-the-physical-screen) (KVM) | `use-mouse-fully` |
 | Scroll with a trackpad as smoothly, as fast and in the direction one is used to | `session-view` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `scroll-as-used-to` |
 | Type the clipboard's text into the machine key by key | `session-view` `gateway` | [11](../plan/README.md#11-a-desktop-over-vnc) | `type-clipboard` |
 | Type in a language whose characters are composed of several keys | `session-view` `shell-screen` | [8](../plan/README.md#8-a-shell) | `compose-characters` |
@@ -75,19 +75,31 @@ says which.
 | Capability | Carried by | Built in package | Key |
 |---|---|---|---|
 | Run the programs that take the whole shell: editors, monitors, with colours and the mouse | `session-view` `shell-screen` | [8](../plan/README.md#8-a-shell) | `run-full-screen-programs` |
-| Scroll back through what the shell showed, and search it | `session-view` `shell-screen` | [8](../plan/README.md#8-a-shell) | `scroll-back` |
-| Select the shell's text with the mouse or the keys, and copy it | `session-view` `shell-screen` | [8](../plan/README.md#8-a-shell) | `select-shell-text` |
+| Scroll back through the text of a shell or serial console and search it | `session-view` `shell-screen` | [8](../plan/README.md#8-a-shell) (SSH), [19](../plan/README.md#19-serial-and-the-split-view) (SOL) | `scroll-back` |
+| Select and copy text from a shell or serial console | `session-view` `shell-screen` | [8](../plan/README.md#8-a-shell) (SSH), [19](../plan/README.md#19-serial-and-the-split-view) (SOL) | `select-shell-text` |
 | Set the shell's text size, its font and its colours | `web` `session-view` | [8](../plan/README.md#8-a-shell) | `set-shell-look` |
+
+### The physical console
+
+| Capability | Carried by | Built in package | Key |
+|---|---|---|---|
+| Open the physical screen and work the keyboard and pointer during startup | `web` `session-view` `gateway` `kvm` `picture` `wire` | [18](../plan/README.md#18-the-physical-screen) | `open-kvm` |
+| Follow a change of screen size or a loss and return of the video signal | `session-view` `gateway` `kvm` `picture` `wire` | [18](../plan/README.md#18-the-physical-screen) | `follow-video` |
+| Open the serial console, read its output and send text and control keys | `web` `session-view` `gateway` `sol` `shell-screen` `wire` | [19](../plan/README.md#19-serial-and-the-split-view) | `open-serial` |
+| See screen and serial side by side, or switch between them on a phone | `session-view` `gateway` `wire` | [19](../plan/README.md#19-serial-and-the-split-view) | `split-console` |
+| Choose which channel receives the keyboard and see that choice before typing | `session-view` `gateway` `wire` | [19](../plan/README.md#19-serial-and-the-split-view) | `focus-console` |
+| Keep working when one channel is busy, silent or disconnected | `session-view` `gateway` `kvm` `sol` `wire` | [19](../plan/README.md#19-serial-and-the-split-view) | `console-busy` |
+| Release the connections when the last participant leaves the console | `server` `gateway` `kvm` `sol` | [19](../plan/README.md#19-serial-and-the-split-view) | `end-console` |
 
 ### On a phone or a tablet
 
 | Capability | Carried by | Built in package | Key |
 |---|---|---|---|
 | Find a machine and open it on a phone, with every page fitted to it | `web` | [4](../plan/README.md#4-getting-in-and-the-frame) | `use-on-phone` |
-| Work by touch: tap to click, hold for the other button, two fingers to scroll | `session-view` | [14](../plan/README.md#14-by-touch) | `work-by-touch` |
-| Zoom into the picture with two fingers and move around it | `session-view` | [14](../plan/README.md#14-by-touch) | `zoom-by-touch` |
-| Use the keys a phone's keyboard lacks: Ctrl, Alt, Esc, Tab, the arrows, the function keys | `session-view` | [14](../plan/README.md#14-by-touch) | `use-extra-keys` |
-| Move the pointer as on a trackpad, for small targets | `session-view` | [14](../plan/README.md#14-by-touch) | `touch-as-trackpad` |
+| Work by touch: tap to click, hold for the other button, two fingers to scroll | `session-view` | [14](../plan/README.md#14-by-touch) (RDP, VNC, SSH), [18](../plan/README.md#18-the-physical-screen) (KVM) | `work-by-touch` |
+| Zoom into the picture with two fingers and move around it | `session-view` | [14](../plan/README.md#14-by-touch) (RDP, VNC, SSH), [18](../plan/README.md#18-the-physical-screen) (KVM) | `zoom-by-touch` |
+| Use the keys a phone's keyboard lacks: Ctrl, Alt, Esc, Tab, the arrows, the function keys | `session-view` | [14](../plan/README.md#14-by-touch) (RDP, VNC, SSH), [18](../plan/README.md#18-the-physical-screen) (KVM), [19](../plan/README.md#19-serial-and-the-split-view) (SOL) | `use-extra-keys` |
+| Move the pointer as on a trackpad, for small targets | `session-view` | [14](../plan/README.md#14-by-touch) (RDP, VNC), [18](../plan/README.md#18-the-physical-screen) (KVM) | `touch-as-trackpad` |
 
 ## Around the sessions
 
@@ -100,11 +112,11 @@ says which.
 | Sign in again when the sign-in has run out, with the open sessions kept | `web` `server` `gateway` | [4](../plan/README.md#4-getting-in-and-the-frame) | `sign-in-again` |
 | Sign out, and end the sessions Away opened | `web` `server` `gateway` | [4](../plan/README.md#4-getting-in-and-the-frame) | `sign-out` |
 | Be signed in on the machine as oneself, with nothing asked | `gateway` `issuer` `windows-sign-in` `ssh` | [10](../plan/README.md#10-a-shell-as-oneself) (SSH), [12](../plan/README.md#12-windows-as-oneself) (RDP) | `be-oneself-on-machine` |
-| Be signed in with a name and password or a key that Away keeps for the machine | `gateway` `issuer` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `use-kept-secret` |
+| Be signed in with a name and password or a key that Away keeps for the machine | `gateway` `issuer` `kvm` `sol` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC), [18](../plan/README.md#18-the-physical-screen) (KVM), [19](../plan/README.md#19-serial-and-the-split-view) (SOL) | `use-kept-secret` |
 | Type a name and a password when the machine asks for them | `session-view` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `type-credentials` |
 | Reach file shares and printers from the machine as oneself | `gateway` `windows-sign-in` | [12](../plan/README.md#12-windows-as-oneself) | `reach-network-as-oneself` |
 | Open a locked desktop again with nothing asked | `gateway` `issuer` `windows-sign-in` | [12](../plan/README.md#12-windows-as-oneself) | `unlock-without-password` |
-| Check that a machine is the one it claims to be, and refuse one that changed | `server` `gateway` `rdp` `ssh` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH) | `check-machine-identity` |
+| Check that a machine is the one it claims to be, and refuse one that changed | `server` `gateway` `rdp` `ssh` `kvm` `sol` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH), [18](../plan/README.md#18-the-physical-screen) (KVM), [19](../plan/README.md#19-serial-and-the-split-view) (SOL) | `check-machine-identity` |
 
 ### The frame
 
@@ -130,8 +142,27 @@ says which.
 | See what a machine is: its kind, its address, how one gets in | `web` `server` | [5](../plan/README.md#5-the-register-the-rules-and-home) | `see-machine-details` |
 | See the programs a Windows machine offers, and open one | `web` `server` | [7](../plan/README.md#7-programs) | `see-programs` |
 | See every program one may open on a page of their own, each as an entry, and find it by its name | `web` `server` | [5](../plan/README.md#5-the-register-the-rules-and-home) | `see-all-programs` |
-| Choose how to open a machine that offers more than one way: its desktop, its programs, its shell | `web` | [6](../plan/README.md#6-a-desktop-over-rdp) | `choose-way-in` |
+| Choose a desktop, a program, a shell or the physical console on a machine | `web` | [6](../plan/README.md#6-a-desktop-over-rdp) | `choose-way-in` |
 | Open a machine from a link or a bookmark | `web` `server` | [5](../plan/README.md#5-the-register-the-rules-and-home) | `open-by-address` |
+
+### Sessions over MCP
+
+| Capability | Carried by | Built in package | Key |
+|---|---|---|---|
+| List the machines, ways in and sessions the client may use | `mcp` `server` | [20](../plan/README.md#20-mcp-access-to-a-running-session) | `mcp-list` |
+| Choose a client, a session or a named machine, a channel and an expiry for Read and Write | `web` `server` `mcp` | [20](../plan/README.md#20-mcp-access-to-a-running-session), [21](../plan/README.md#21-mcp-input-and-human-takeover) | `mcp-grant` |
+| Join a session without launching anything or taking its keyboard | `mcp` `server` `gateway` | [20](../plan/README.md#20-mcp-access-to-a-running-session) | `mcp-attach` |
+| Open an approved session for the person and let them join it in the browser | `mcp` `server` `gateway` `issuer` `web` | [21](../plan/README.md#21-mcp-input-and-human-takeover) | `mcp-open` |
+| Read a current picture of the desktop, published program or physical screen | `mcp` `server` `gateway` `picture` | [20](../plan/README.md#20-mcp-access-to-a-running-session) | `mcp-read-picture` |
+| Read the output of a shell or serial console from a position | `mcp` `server` `gateway` | [20](../plan/README.md#20-mcp-access-to-a-running-session) | `mcp-read-text` |
+| Send keys, type text, move the pointer, click, drag and scroll | `mcp` `server` `gateway` `rdp` `vnc` `kvm` | [21](../plan/README.md#21-mcp-input-and-human-takeover) | `mcp-write-picture` |
+| Write text, line endings and control keys to a shell or serial console | `mcp` `server` `gateway` `ssh` `sol` | [21](../plan/README.md#21-mcp-input-and-human-takeover) | `mcp-write-text` |
+| See which client is watching or controlling the session and when access ends | `web` `session-view` `server` `gateway` `wire` | [20](../plan/README.md#20-mcp-access-to-a-running-session) | `mcp-presence` |
+| Take back control and let the client continue to read | `web` `session-view` `server` `gateway` `mcp` `wire` | [21](../plan/README.md#21-mcp-input-and-human-takeover) | `mcp-reclaim` |
+| Pause sharing for private input and resume from a fresh view | `web` `session-view` `server` `gateway` `mcp` | [20](../plan/README.md#20-mcp-access-to-a-running-session) | `mcp-pause` |
+| Release an MCP attachment without ending another participant's connection | `mcp` `server` `gateway` | [20](../plan/README.md#20-mcp-access-to-a-running-session) | `mcp-disconnect` |
+| Stop sharing with the client while continuing to work | `web` `session-view` `server` `gateway` `mcp` | [20](../plan/README.md#20-mcp-access-to-a-running-session) | `mcp-stop` |
+| Reject repeated or stale input, including after a lost reply | `server` `gateway` `mcp` | [21](../plan/README.md#21-mcp-input-and-human-takeover) | `mcp-once` |
 
 ### One's own settings
 
@@ -157,6 +188,7 @@ says which.
 | Set how a machine is reached: its port, its screen, what may pass | `server` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) | `set-connection-options` |
 | Test a machine: is it reached, does signing in work, and if not, which step fails | `web` `server` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) | `test-machine` |
 | Say how a machine proves who it is, and accept a changed identity on purpose | `web` `server` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) | `know-machine-identity` |
+| Link a controller to a machine and name its allowed channels, identity and kept account | `server` `issuer` `gateway` `chart` | [18](../plan/README.md#18-the-physical-screen) | `register-console` |
 
 ### Who reaches what
 
@@ -169,6 +201,8 @@ says which.
 | Say who administers Away, who reads its records, and who only connects | `server` | [4](../plan/README.md#4-getting-in-and-the-frame) | `name-roles` |
 | Allow or forbid the clipboard, in each direction | `server` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) | `limit-clipboard` |
 | End a session nobody has used for a set time, with a warning before | `session-view` `gateway` | [9](../plan/README.md#9-sessions-as-they-run) | `end-when-idle` |
+| Set viewing and input rights for each console channel independently of desktop access | `server` `gateway` | [18](../plan/README.md#18-the-physical-screen) | `allow-console` |
+| Limit which clients may read, write, join or open sessions on each machine | `server` `mcp` `gateway` | [20](../plan/README.md#20-mcp-access-to-a-running-session) | `allow-mcp` |
 
 ### Sessions as they run
 
@@ -188,6 +222,7 @@ says which.
 | Read the records and search them | `web` `server` | [9](../plan/README.md#9-sessions-as-they-run) | `read-records` |
 | Send every record on to the organisation's own log system as it is written | `server` | [9](../plan/README.md#9-sessions-as-they-run) | `send-records-on` |
 | Keep a record of every file moved and of what the clipboard carried | `server` `gateway` | [6](../plan/README.md#6-a-desktop-over-rdp) | `record-moved-content` |
+| Record who granted access, which client acted, on which channel and with what result | `server` `mcp` `gateway` | [20](../plan/README.md#20-mcp-access-to-a-running-session) | `record-mcp` |
 
 ## The platform
 

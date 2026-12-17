@@ -11,8 +11,16 @@ last section.
 | machine | A computer one reaches through Away. Never host, server, target or endpoint. |
 | desktop | A machine's own screen, with everything on it. |
 | program | One program of a Windows machine, opened without its desktop. |
-| shell | A machine's command line. Never terminal or console. |
-| way in | How a machine can be opened: its desktop, its programs, its shell. A machine has one or more. |
+| shell | A command line opened over SSH. |
+| physical console | A session through the machine's management controller. It can have two channels. |
+| screen | In a physical console, the picture, keyboard and pointer the controller carries over KVM. |
+| serial | Text and keys that the controller carries over Serial over LAN. The machine decides what it sends to the port. |
+| way in | A desktop, programs, a shell or a physical console. A machine can offer several. |
+| MCP client | The named assistant that a person allows into a session through the Model Context Protocol. |
+| Read | The client can see the shared channel. |
+| Write | The client can also send input when it has control. |
+| take back control | Stop the client's input and keep its access to the shared view. |
+| stop sharing | End the client's access and keep the session open for the person. |
 | session | One's work on one machine, from opening it until it ends. A machine's programs are one session together. |
 | connection | The line a session runs over. A connection can drop and come back while the session goes on. |
 | the session's bar | The bar across the top of a session, with what Away offers there. |

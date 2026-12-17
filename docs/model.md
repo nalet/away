@@ -10,7 +10,7 @@ says, change a row; never a generated table. The screens are drawings, and
 | [spec/goals/goals.csv](../spec/goals/goals.csv) | a goal: its kind, the goals it needs, why it is one |
 | [spec/goals/qualities.csv](../spec/goals/qualities.csv) | a quality a goal has to be met with: what measures it, its target, a proposal for it |
 | [spec/capabilities/areas.csv](../spec/capabilities/areas.csv) | an area of capabilities: its part, the goal it is for |
-| [spec/capabilities/capabilities.csv](../spec/capabilities/capabilities.csv) | a capability: who it is for, and where it stands for RDP, VNC, SSH or Away itself |
+| [spec/capabilities/capabilities.csv](../spec/capabilities/capabilities.csv) | a capability: who it is for, and where it stands for RDP, VNC, SSH, KVM, SOL or Away itself |
 | [spec/capabilities/expectations.csv](../spec/capabilities/expectations.csv) | something people expect of remote access, with the capabilities that meet it |
 | [spec/screens/screens.csv](../spec/screens/screens.csv) | a figure of the screens: its chapter, what it shows, the capabilities it draws |
 | [spec/architecture/components.csv](../spec/architecture/components.csv) | a component: its layer, its kind, when it comes, its code, what runs it, what it keeps |
@@ -46,11 +46,18 @@ On every change, `python3 scripts/model.py --check` runs by itself. It fails
 when the model has a problem, or when a page's tables are not what the CSV
 files say.
 
+MCP is a way for a client to participate in a session. Use the connection
+columns for actions that depend on the session, such as reading a picture
+or writing to Serial. Use the Away column for grants and other rules that
+apply across connections. In `delivers.csv` an empty `ways` covers every
+first-release column of that capability. Name the existing ways explicitly
+before adding a new way that a different package will deliver.
+
 ## Common changes
 
 | To | Do |
 |---|---|
-| move a capability into the first release, or out of it | change its cell for RDP, VNC, SSH or Away in `capabilities.csv` to `v1` or `later` |
+| move a capability into the first release, or out of it | change its cell for RDP, VNC, SSH, KVM, SOL or Away in `capabilities.csv` to `v1` or `later` |
 | leave a capability out | set the cell to `no`, and say why in its note |
 | set a quality's target | fill `target` in `qualities.csv`; `proposal` stays as the suggestion it was |
 | strike a goal | remove its row from `goals.csv`, then the areas, expectations and qualities that are for it: the check names each |

@@ -62,7 +62,7 @@ For the goal [Work on a machine that is somewhere else](../goals/README.md#work-
 | Usable with the keyboard alone and with a screen reader | there | [`use-without-mouse`](./app.md#the-frame) built | — |
 | An app to install instead of the browser | later | [`use-installed-app`](./app.md#the-frame) not planned, [`add-to-home-screen`](./session.md#on-a-phone-or-a-tablet) later | — |
 | One's own camera, USB devices and smart cards on the machine | not planned | [`use-camera`](./session.md#sound-and-devices) not planned, [`use-own-devices`](./session.md#sound-and-devices) not planned | — |
-| Other kinds of target: a serial console, a database, a web page | not planned | [`open-other-kinds`](./session.md#opening-a-machine) not planned | — |
+| Open Telnet, a database or a web page | not planned | [`open-other-kinds`](./session.md#opening-a-machine) not planned | — |
 
 ## Get in without another password
 
@@ -97,6 +97,29 @@ For the goal [Look at a machine together](../goals/README.md#look-at-a-machine-t
 | Let them watch only, or take the keyboard and the mouse | later | [`let-watch-only`](./app.md#working-together) later, [`hand-over-control`](./app.md#working-together) later | — |
 | Join someone's session to help them, with their consent | later | [`join-to-help`](./app.md#working-together) later | — |
 | Invite someone who has no account | not planned | [`invite-without-account`](./app.md#working-together) not planned | — |
+
+## Reach a machine before its operating system starts
+
+For the goal [Reach a machine before its operating system starts](../goals/README.md#reach-a-machine-before-its-operating-system-starts).
+
+| Expected | State | Met by | Note |
+|---|---|---|---|
+| See and control the machine at a boot prompt | first release | [`open-kvm`](./session.md#the-physical-console) first release, [`follow-video`](./session.md#the-physical-console) first release, [`register-console`](./admin.md#the-register-of-machines) first release | The controller can still answer when the operating system cannot |
+| Follow startup and answer a prompt through the serial port | first release | [`open-serial`](./session.md#the-physical-console) first release, [`scroll-back`](./session.md#the-shell) first release, [`select-shell-text`](./session.md#the-shell) first release | Requires output redirected to the port served by the controller |
+| Keep watching both channels without sending a key twice | first release | [`split-console`](./session.md#the-physical-console) first release, [`focus-console`](./session.md#the-physical-console) first release, [`console-busy`](./session.md#the-physical-console) first release, [`end-console`](./session.md#the-physical-console) first release | One screen at a time on a phone |
+| Allow console access independently of desktop access | first release | [`register-console`](./admin.md#the-register-of-machines) first release, [`allow-console`](./admin.md#who-reaches-what) first release | — |
+
+## Let an assistant work in a session
+
+For the goal [Let an assistant work in a session](../goals/README.md#let-an-assistant-work-in-a-session).
+
+| Expected | State | Met by | Note |
+|---|---|---|---|
+| Let a named assistant find and join just the sessions I allow | first release | [`mcp-list`](./app.md#sessions-over-mcp) first release, [`mcp-grant`](./app.md#sessions-over-mcp) first release, [`mcp-attach`](./app.md#sessions-over-mcp) first release, [`mcp-disconnect`](./app.md#sessions-over-mcp) first release, [`allow-mcp`](./admin.md#who-reaches-what) first release | — |
+| Have an assistant open an allowed session and watch it work | first release | [`mcp-open`](./app.md#sessions-over-mcp) first release, [`mcp-presence`](./app.md#sessions-over-mcp) first release | Opening a program needs permission to start that program |
+| Let an assistant inspect a picture or read text without typing | first release | [`mcp-read-picture`](./app.md#sessions-over-mcp) first release, [`mcp-read-text`](./app.md#sessions-over-mcp) first release, [`mcp-grant`](./app.md#sessions-over-mcp) first release | — |
+| Let an assistant operate a screen and send input to a shell or serial port | first release | [`mcp-write-picture`](./app.md#sessions-over-mcp) first release, [`mcp-write-text`](./app.md#sessions-over-mcp) first release, [`mcp-once`](./app.md#sessions-over-mcp) first release | Input goes to one named channel and uses the same session as the person |
+| Take back control, stop sharing and check who did what | first release | [`mcp-reclaim`](./app.md#sessions-over-mcp) first release, [`mcp-pause`](./app.md#sessions-over-mcp) first release, [`mcp-stop`](./app.md#sessions-over-mcp) first release, [`record-mcp`](./admin.md#what-happened) first release | Taking control back leaves the client with only its existing right to read |
 
 ## Know the machines
 

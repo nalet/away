@@ -49,3 +49,15 @@ site-pipeline,docs,publishes,the site,built,
 gateway,relay,opens,,later,The relay connects out to the gateway and machines are opened through it
 test-program,rdp,uses,,v1,
 test-program,smb,uses,,built,
+test-program,kvm,uses,,v1,Only in the controller proof
+test-program,sol,uses,,v1,Only in the controller proof
+mcp-client,sign-in-service,signs in,OAuth,v1,The person authorises a token for the MCP endpoint
+gateway,kvm,uses,,v1,
+gateway,sol,uses,,v1,
+gateway,controller,opens,KVM,v1,"Only the configured controller, verified identity and protected transport of a supported adapter"
+gateway,controller,opens,IPMI Serial over LAN,v1,An authenticated and encrypted session to the named controller only
+mcp-client,server,calls,/mcp,v1,An access token for this server and a grant from the person constrain each call
+way-in,server,passes on,/mcp,v1,Only when the operator enables MCP
+server,mcp,uses,,v1,
+server,gateway,calls,internal session operations,v1,"Attach, observe, send input and release the attachment within the grant"
+gateway,shell-screen,uses,,v1,A bounded terminal view for an authorised MCP reader

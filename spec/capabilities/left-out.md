@@ -15,13 +15,13 @@ To overrule one, change its cell in [capabilities.csv](./capabilities.csv) from
 | Left out | For | Why | Area | Key |
 |---|---|---|---|---|
 | Choose between leaving a desktop running and signing out of the machine | RDP | Away only ends the connection, so that a desktop is taken along to another device; signing out is done at the machine | [Opening a machine](./session.md#opening-a-machine) | `leave-or-sign-out` |
-| Open other kinds of target: Telnet, a serial console, a database, a web page | Away itself | Away is for desktops and shells | [Opening a machine](./session.md#opening-a-machine) | `open-other-kinds` |
+| Open a Telnet connection, a database or a web page | Away itself | Away carries desktop, program, shell and physical console sessions | [Opening a machine](./session.md#opening-a-machine) | `open-other-kinds` |
 | Use one's own camera on the machine | RDP, VNC | a call is made on one's own device | [Sound and devices](./session.md#sound-and-devices) | `use-camera` |
 | Use a USB device or a smart card of one's own on the machine | RDP, VNC | a browser hands neither to a page | [Sound and devices](./session.md#sound-and-devices) | `use-own-devices` |
 | Forward a port through the shell's connection | SSH | Away carries sessions and no other traffic | [The shell](./session.md#the-shell) | `forward-port` |
 | Sign in through an identity provider that speaks SAML only | Away itself | OpenID Connect is the one way in | [Signing in](./app.md#signing-in) | `sign-in-with-saml` |
 | Go on from the machine to a further one with nothing asked | RDP, SSH | the further machine is opened from Away: every connection starts there | [Signing in](./app.md#signing-in) | `go-on-without-password` |
-| Use an installed app instead of the browser, on a computer or a phone | Away itself | the browser is the one way in | [The frame](./app.md#the-frame) | `use-installed-app` |
+| Use an installed app instead of the browser, on a computer or a phone | Away itself | People work in the browser, including when they give an MCP client access to a session | [The frame](./app.md#the-frame) | `use-installed-app` |
 | Invite someone who has no account | Away itself | everyone in a session is known to the identity provider | [Working together](./app.md#working-together) | `invite-without-account` |
 | Change a kept password on the machine by itself from time to time | Away itself | Away keeps the secrets it needs and manages no others | [The register of machines](./admin.md#the-register-of-machines) | `change-kept-secret` |
 | Make, copy or hand out fresh desktops as people ask for them | Away itself | Away reaches machines that exist | [The register of machines](./admin.md#the-register-of-machines) | `make-desktops` |
@@ -56,7 +56,7 @@ To overrule one, change its cell in [capabilities.csv](./capabilities.csv) from
 | Expected | For the goal | Note |
 |---|---|---|
 | One's own camera, USB devices and smart cards on the machine | [Work on a machine that is somewhere else](./expectations.md#work-on-a-machine-that-is-somewhere-else) | — |
-| Other kinds of target: a serial console, a database, a web page | [Work on a machine that is somewhere else](./expectations.md#work-on-a-machine-that-is-somewhere-else) | — |
+| Open Telnet, a database or a web page | [Work on a machine that is somewhere else](./expectations.md#work-on-a-machine-that-is-somewhere-else) | — |
 | Signing in through SAML | [Get in without another password](./expectations.md#get-in-without-another-password) | — |
 | Invite someone who has no account | [Look at a machine together](./expectations.md#look-at-a-machine-together) | — |
 | A fresh desktop made for whoever asks | [Know the machines](./expectations.md#know-the-machines) | — |

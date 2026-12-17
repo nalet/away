@@ -2,8 +2,13 @@
 
 Away is for an organisation whose people work on machines that are somewhere
 else: a Windows desktop or one of its programs, a Mac or a Linux desktop, a
-shell. They open it in a browser, signed in once, from whatever device they
-have. And it is open: anyone can run it, look into it and change it.
+shell. They sign in once in a browser. Anyone can run Away, inspect its
+code and change it.
+
+Two proposed goals extend that work. Someone repairing a machine can
+[reach its physical console](#reach-a-machine-before-its-operating-system-starts).
+Someone who wants help can [let an assistant work in a session](#let-an-assistant-work-in-a-session)
+and take control back at any time. [Chapter 18](../screens/console.md) shows both.
 
 Four things are left out on purpose in this first cut:
 
@@ -12,9 +17,10 @@ Four things are left out on purpose in this first cut:
 - **A network to the machines.** Away carries a session to a machine and no
   other traffic. It is no private network, and it forwards no ports.
 - **Software on the machines.** A machine is reached the way it already offers:
-  over RDP, VNC or SSH. Nothing of Away's is installed on it.
-- **An app to install.** The browser is the one way in, on a computer and on a
-  phone.
+  over RDP, VNC or SSH, or through its management controller for KVM and
+  Serial over LAN. Away requires no software on the machine.
+- **An app to install.** People use a browser on a computer or phone.
+  They can also give a named MCP client access to a session.
 
 Each of them is a row of the capability model marked "not planned", so that
 leaving it out is written down and can be overruled.
@@ -73,9 +79,8 @@ that runs.
 A **quality** is one sentence of what a goal has to be met with, its kind after
 ISO/IEC 25010, and what measures it. Its **target** is the owner's to set, and
 until it is set nothing says what is good enough. **Proposed** is a suggestion
-for the target, and no target until the owner takes it. Nothing is built, so
-nothing is measured yet: what each quality is today joins the table with the
-first release.
+for the target. A blank target means that the proposal is still open for
+review. Test results belong to the release that was measured.
 
 ## The cascade
 
@@ -83,7 +88,7 @@ first release.
 ```mermaid
 flowchart TD
   subgraph k_use["what people want"]
-    g_work["Work on a machine that is somewhere else"]; g_get_in["Get in without another password"]; g_together["Look at a machine together"]
+    g_work["Work on a machine that is somewhere else"]; g_get_in["Get in without another password"]; g_together["Look at a machine together"]; g_console["Reach a machine before its operating system starts"]; g_delegate["Let an assistant work in a session"]
   end
   subgraph k_enable["what that takes"]
     g_machines["Know the machines"]; g_access["Decide who reaches what"]; g_record["Know what happened"]; g_run["Run it oneself"]
@@ -95,6 +100,8 @@ flowchart TD
   k_use --> g_access
   k_use --> g_run
   g_get_in --> g_record
+  g_console --> g_record
+  g_delegate --> g_record
   g_machines --> g_run
   g_access --> g_run
   g_record --> g_run
@@ -110,9 +117,11 @@ flowchart TD
 | [Work on a machine that is somewhere else](#work-on-a-machine-that-is-somewhere-else) | what people want | [Know the machines](#know-the-machines), [Decide who reaches what](#decide-who-reaches-what), [Run it oneself](#run-it-oneself) | 24: 3 there, 12 partly, 3 first release, 4 later, 2 not planned | 82 in 9 areas: 8 built, 22 partly built, 20 first release, 26 later, 6 not planned | 9, 9 with a target |
 | [Get in without another password](#get-in-without-another-password) | what people want | [Know the machines](#know-the-machines), [Decide who reaches what](#decide-who-reaches-what), [Run it oneself](#run-it-oneself), [Know what happened](#know-what-happened) | 16: 3 there, 5 partly, 4 first release, 1 first release in part, 2 later, 1 not planned | 15 in 1 area: 4 built, 3 partly built, 3 first release, 3 later, 2 not planned | 5, 5 with a target |
 | [Look at a machine together](#look-at-a-machine-together) | what people want | [Know the machines](#know-the-machines), [Decide who reaches what](#decide-who-reaches-what), [Run it oneself](#run-it-oneself) | 4: 3 later, 1 not planned | 6 in 1 area: 5 later, 1 not planned | 1, 1 with a target |
-| [Know the machines](#know-the-machines) | what that takes | [Run it oneself](#run-it-oneself) | 13: 3 there, 2 partly, 1 first release, 6 later, 1 not planned | 32 in 2 areas: 15 built, 3 partly built, 4 first release, 7 later, 3 not planned | 2, 2 with a target |
-| [Decide who reaches what](#decide-who-reaches-what) | what that takes | [Run it oneself](#run-it-oneself) | 13: 3 there, 4 first release, 2 first release in part, 4 later | 24 in 2 areas: 4 built, 6 first release, 14 later | 2, 2 with a target |
-| [Know what happened](#know-what-happened) | what that takes | [Run it oneself](#run-it-oneself) | 9: 1 there, 2 partly, 1 first release, 1 first release in part, 4 later | 13 in 1 area: 1 built, 2 partly built, 3 first release, 7 later | 3, 3 with a target |
+| [Reach a machine before its operating system starts](#reach-a-machine-before-its-operating-system-starts) | what people want | [Know the machines](#know-the-machines), [Decide who reaches what](#decide-who-reaches-what), [Run it oneself](#run-it-oneself), [Know what happened](#know-what-happened) | 4: 4 first release | 7 in 1 area: 7 first release | 3, 0 with a target |
+| [Let an assistant work in a session](#let-an-assistant-work-in-a-session) | what people want | [Know the machines](#know-the-machines), [Decide who reaches what](#decide-who-reaches-what), [Run it oneself](#run-it-oneself), [Know what happened](#know-what-happened) | 5: 5 first release | 14 in 1 area: 14 first release | 3, 0 with a target |
+| [Know the machines](#know-the-machines) | what that takes | [Run it oneself](#run-it-oneself) | 13: 3 there, 2 partly, 1 first release, 6 later, 1 not planned | 33 in 2 areas: 15 built, 3 partly built, 5 first release, 7 later, 3 not planned | 2, 2 with a target |
+| [Decide who reaches what](#decide-who-reaches-what) | what that takes | [Run it oneself](#run-it-oneself) | 13: 3 there, 4 first release, 2 first release in part, 4 later | 26 in 2 areas: 4 built, 8 first release, 14 later | 2, 2 with a target |
+| [Know what happened](#know-what-happened) | what that takes | [Run it oneself](#run-it-oneself) | 9: 1 there, 2 partly, 1 first release, 1 first release in part, 4 later | 14 in 1 area: 1 built, 2 partly built, 4 first release, 7 later | 3, 3 with a target |
 | [Run it oneself](#run-it-oneself) | what that takes | [Trust it](#trust-it) | 16: 4 there, 5 partly, 1 first release, 1 first release in part, 2 later, 3 not planned | 26 in 2 areas: 9 built, 1 partly built, 7 first release, 7 later, 2 not planned | 7, 7 with a target |
 | [Trust it](#trust-it) | what being open adds | — | 4: 3 there, 1 partly | 7 in 1 area: 6 built, 1 first release | 6, 6 with a target |
 <!-- end: goals -->
@@ -163,12 +172,38 @@ Two people look at the same session from wherever each is: one shows, helps or t
 |---|---|---|---|---|
 | Nobody is watched without knowing | security | what a person sees while someone else is in their session | who is there, for as long as they are; joining asks first | who is there, for as long as they are; joining asks first |
 
+## Reach a machine before its operating system starts
+
+A person opens the physical screen and serial console of a machine, follows startup and works through either channel even when the operating system cannot accept a connection. It needs: [Know the machines](#know-the-machines), [Decide who reaches what](#decide-who-reaches-what), [Run it oneself](#run-it-oneself), [Know what happened](#know-what-happened).
+
+- **Expected of it:** [4 expectations](../capabilities/expectations.md#reach-a-machine-before-its-operating-system-starts): 4 first release.
+- **Capabilities:** [The physical console](../capabilities/session.md#the-physical-console) (7). Of the 7: 7 first release.
+
+| It has to | Kind | Measured by | Target | Proposed |
+|---|---|---|---|---|
+| The available channel stays usable when the other drops | reliability | missing serial bytes or dropped video sessions during independent interruptions | not set | No loss on the healthy channel across 100 interruptions of the other, including changes of video mode |
+| Only the selected channel receives input | safety | wrong destinations, stuck keys and repeated input after switching or reconnecting | not set | None across 1,000 switches with held keys, mouse buttons and interrupted writes |
+| The first picture arrives promptly when a signal is available | performance efficiency | time from receiving the first decodable frame to drawing it on a local network | not set | Under one second for 95 of 100 starts and changes of video mode on each supported controller |
+
+## Let an assistant work in a session
+
+A person lets an assistant read a session through the Model Context Protocol (MCP), grants control when they choose and can take over or end access at any time. It needs: [Know the machines](#know-the-machines), [Decide who reaches what](#decide-who-reaches-what), [Run it oneself](#run-it-oneself), [Know what happened](#know-what-happened).
+
+- **Expected of it:** [5 expectations](../capabilities/expectations.md#let-an-assistant-work-in-a-session): 5 first release.
+- **Capabilities:** [Sessions over MCP](../capabilities/app.md#sessions-over-mcp) (14). Of the 14: 14 first release.
+
+| It has to | Kind | Measured by | Target | Proposed |
+|---|---|---|---|---|
+| Each client sees and controls only what the person allowed | security | reads or writes accepted outside their client, person, session, channel, rights or time | not set | Zero across all combinations in the permission tests, including stale and revoked grants |
+| The person can take back control even during a write | safety | elapsed time to regain input and late writes accepted after the handover | not set | Within one second on a local network in 99 of 100 trials and no client input after the handover |
+| A repeated request never types twice | reliability | duplicate input after dropped replies, retried calls and reconnects | not set | Zero duplicates across 1,000 trials, with an explicit unknown outcome when delivery cannot be established |
+
 ## Know the machines
 
-To open a machine, Away has to know it: what it is, where it is, how it is reached and signed in to, whether it is on. It needs: [Run it oneself](#run-it-oneself). Needed by: [Work on a machine that is somewhere else](#work-on-a-machine-that-is-somewhere-else), [Get in without another password](#get-in-without-another-password), [Look at a machine together](#look-at-a-machine-together).
+To open a machine, Away has to know it: what it is, where it is, how it is reached and signed in to, whether it is on. It needs: [Run it oneself](#run-it-oneself). Needed by: [Work on a machine that is somewhere else](#work-on-a-machine-that-is-somewhere-else), [Get in without another password](#get-in-without-another-password), [Look at a machine together](#look-at-a-machine-together), [Reach a machine before its operating system starts](#reach-a-machine-before-its-operating-system-starts), [Let an assistant work in a session](#let-an-assistant-work-in-a-session).
 
 - **Expected of it:** [13 expectations](../capabilities/expectations.md#know-the-machines): 3 there, 2 partly, 1 first release, 6 later, 1 not planned.
-- **Capabilities:** [Finding a machine](../capabilities/app.md#finding-a-machine) (13), [The register of machines](../capabilities/admin.md#the-register-of-machines) (19). Of the 32: 15 built, 3 partly built, 4 first release, 7 later, 3 not planned.
+- **Capabilities:** [Finding a machine](../capabilities/app.md#finding-a-machine) (13), [The register of machines](../capabilities/admin.md#the-register-of-machines) (20). Of the 33: 15 built, 3 partly built, 5 first release, 7 later, 3 not planned.
 
 | It has to | Kind | Measured by | Target | Proposed |
 |---|---|---|---|---|
@@ -177,10 +212,10 @@ To open a machine, Away has to know it: what it is, where it is, how it is reach
 
 ## Decide who reaches what
 
-An organisation is many people and many machines: each person sees and reaches only what they may, and does there only what they may. It needs: [Run it oneself](#run-it-oneself). Needed by: [Work on a machine that is somewhere else](#work-on-a-machine-that-is-somewhere-else), [Get in without another password](#get-in-without-another-password), [Look at a machine together](#look-at-a-machine-together).
+An organisation is many people and many machines: each person sees and reaches only what they may, and does there only what they may. It needs: [Run it oneself](#run-it-oneself). Needed by: [Work on a machine that is somewhere else](#work-on-a-machine-that-is-somewhere-else), [Get in without another password](#get-in-without-another-password), [Look at a machine together](#look-at-a-machine-together), [Reach a machine before its operating system starts](#reach-a-machine-before-its-operating-system-starts), [Let an assistant work in a session](#let-an-assistant-work-in-a-session).
 
 - **Expected of it:** [13 expectations](../capabilities/expectations.md#decide-who-reaches-what): 3 there, 4 first release, 2 first release in part, 4 later.
-- **Capabilities:** [Who reaches what](../capabilities/admin.md#who-reaches-what) (19), [Sessions as they run](../capabilities/admin.md#sessions-as-they-run) (5). Of the 24: 4 built, 6 first release, 14 later.
+- **Capabilities:** [Who reaches what](../capabilities/admin.md#who-reaches-what) (21), [Sessions as they run](../capabilities/admin.md#sessions-as-they-run) (5). Of the 26: 4 built, 8 first release, 14 later.
 
 | It has to | Kind | Measured by | Target | Proposed |
 |---|---|---|---|---|
@@ -189,10 +224,10 @@ An organisation is many people and many machines: each person sees and reaches o
 
 ## Know what happened
 
-Whoever answers for the machines can say afterwards who was on which one, when, as whom, and what was done there. It needs: [Run it oneself](#run-it-oneself). Needed by: [Get in without another password](#get-in-without-another-password).
+Whoever answers for the machines can say afterwards who was on which one, when, as whom, and what was done there. It needs: [Run it oneself](#run-it-oneself). Needed by: [Get in without another password](#get-in-without-another-password), [Reach a machine before its operating system starts](#reach-a-machine-before-its-operating-system-starts), [Let an assistant work in a session](#let-an-assistant-work-in-a-session).
 
 - **Expected of it:** [9 expectations](../capabilities/expectations.md#know-what-happened): 1 there, 2 partly, 1 first release, 1 first release in part, 4 later.
-- **Capabilities:** [What happened](../capabilities/admin.md#what-happened) (13). Of the 13: 1 built, 2 partly built, 3 first release, 7 later.
+- **Capabilities:** [What happened](../capabilities/admin.md#what-happened) (14). Of the 14: 1 built, 2 partly built, 4 first release, 7 later.
 
 | It has to | Kind | Measured by | Target | Proposed |
 |---|---|---|---|---|
@@ -202,7 +237,7 @@ Whoever answers for the machines can say afterwards who was on which one, when, 
 
 ## Run it oneself
 
-Somebody runs it: installs it, makes it reachable, keeps it up to date, and learns when it fails. It needs: [Trust it](#trust-it). Needed by: [Work on a machine that is somewhere else](#work-on-a-machine-that-is-somewhere-else), [Get in without another password](#get-in-without-another-password), [Look at a machine together](#look-at-a-machine-together), [Know the machines](#know-the-machines), [Decide who reaches what](#decide-who-reaches-what), [Know what happened](#know-what-happened).
+Somebody runs it: installs it, makes it reachable, keeps it up to date, and learns when it fails. It needs: [Trust it](#trust-it). Needed by: [Work on a machine that is somewhere else](#work-on-a-machine-that-is-somewhere-else), [Get in without another password](#get-in-without-another-password), [Look at a machine together](#look-at-a-machine-together), [Reach a machine before its operating system starts](#reach-a-machine-before-its-operating-system-starts), [Let an assistant work in a session](#let-an-assistant-work-in-a-session), [Know the machines](#know-the-machines), [Decide who reaches what](#decide-who-reaches-what), [Know what happened](#know-what-happened).
 
 - **Expected of it:** [16 expectations](../capabilities/expectations.md#run-it-oneself): 4 there, 5 partly, 1 first release, 1 first release in part, 2 later, 3 not planned.
 - **Capabilities:** [Installing and configuring](../capabilities/platform.md#installing-and-configuring) (17), [Running it](../capabilities/platform.md#running-it) (9). Of the 26: 9 built, 1 partly built, 7 first release, 7 later, 2 not planned.

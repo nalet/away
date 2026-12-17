@@ -1,206 +1,231 @@
-key,area,capability,who,rdp,vnc,ssh,away,note
-open-desktop,open,Open a machine's desktop,person,partial,built,—,—,
-open-program,open,"Open one program of a Windows machine, without its desktop",person,built,—,—,—,"a program the machine publishes for remote use; a screen of Windows' own, such as its question before a program changes the machine, shows whole"
-switch-programs,open,"Switch between the programs open on a machine, each in a window of its own",person,v1,—,—,—,one sign-in on the machine holds them all
-list-open-windows,open,"See a machine's open windows in a list beside them, and bring one to the front, also one made small",person,partial,—,—,—,"programs bring no task bar of the machine's, so the list is how a window that was made small is reached"
-open-shell,open,Open a shell on a machine,person,—,—,v1,—,
-open-several,open,Keep several machines open at once and move between them,person,v1,v1,v1,—,
-open-in-own-tab,open,Open a session in a browser tab or window of its own,person,v1,v1,v1,—,
-see-connecting-steps,open,"See how far a connection has come, and which step failed and why",person,built,built,v1,—,"reaching the machine, checking who it is, signing in, the first picture"
-reconnect-by-itself,open,Come back to a session by itself after the connection dropped,system,v1,v1,v1,—,"a desktop goes on at its machine meanwhile; a shell is held by Away for a few minutes, while its page stays open"
-keep-while-away,open,"Leave a session running while the browser is closed, and pick it up again",person,partial,v1,later,—,"a desktop goes on running on its machine; a shell has to be held by Away; on a farm, home shows what was left as Apps or a Desktop, and a click picks it up"
-leave-or-sign-out,open,Choose between leaving a desktop running and signing out of the machine,person,no,—,—,—,"Away only ends the connection, so that a desktop is taken along to another device; signing out is done at the machine"
-see-why-ended,open,"See why a session ended, and open it again from there",person,v1,v1,v1,—,"nobody used it, an administrator ended it, the right to it is gone, the machine closed it, it was opened elsewhere"
-see-in-use,open,"See that a desktop is in use by someone else, where opening it would take it from them or show their screen",person,v1,v1,—,—,"a desktop with one screen for everyone, or one account that several people are signed in with"
-start-with-command,open,Open a machine straight into a given program or command,admin,later,—,later,—,
-programs-of-several-machines,open,"See the programs of several machines side by side, in one list of windows",person,later,—,—,—,in the first release each machine's programs are a session of their own
-use-tray-icons,open,Use the small icons a program puts beside the machine's clock,person,later,—,—,—,for a program that hides its window there
-follow-broker,open,Reach a farm of Windows machines through its broker and land on the right one,system,built,—,—,—,"a machine's file names its collection and the machines that serve it; Away goes where the broker sends it, and to no machine the file doesn't name"
-take-licence,open,Take the licence that a machine for many people hands every client,system,built,—,—,—,"a Windows machine that serves desktops or programs to many people asks every client to take one before it shows anything"
-jump-through,open,Reach a shell that is only reachable through another machine,system,—,—,later,—,
-open-other-kinds,open,"Open other kinds of target: Telnet, a serial console, a database, a web page",person,—,—,—,no,Away is for desktops and shells
-fit-to-window,picture,"Fit the machine's screen to the window, and follow when its size changes",person,v1,built,v1,—,a Windows machine and a shell take the window's size; other desktops are scaled to it
-fill-screen,picture,Fill the whole screen with a session,person,v1,built,v1,—,where the browser can; a phone's browser may not
-sharp-on-dense-screen,picture,Show a sharp picture on a high-density screen,system,v1,later,v1,—,a desktop over VNC has the size its machine gives it
-exact-at-rest,picture,"Show a screen at rest exactly, pixel for pixel",system,v1,built,—,—,
-adapt-to-line,picture,"Give up detail while the picture moves or the line is slow, and restore it after",system,v1,v1,—,—,
-choose-sharper-or-faster,picture,Choose between a sharper and a faster picture by hand,person,later,later,—,—,
-desktop-as-at-machine,picture,"Show the desktop as it looks at the machine: its background, smooth fonts, its effects",system,v1,—,—,—,
-pointer-without-delay,picture,"Draw the pointer on one's own device, so that it moves without delay",system,built,v1,—,—,
-play-video-smoothly,picture,Play a video on the machine smoothly,system,later,no,—,—,the browser plays the machine's own video stream; VNC has none
-show-whole-pictures,picture,"Show each change of the picture whole, never in pieces",system,later,later,—,—,
-machine-made-pictures,picture,"Take a Windows machine's picture whole, as the machine composes it, at the pace the browser shows it",system,later,no,—,—,VNC sends what changed as rectangles alone
-leave-out-effects,picture,"Leave out a machine's animations and background, for a faster picture",person,later,no,—,—,VNC has no way to ask a machine for it
-several-screens,picture,Spread a machine over several of one's own screens,person,later,no,—,—,VNC shows the machine's own screens as they are
-choose-machine-screen,picture,Choose which of a machine's screens to see,person,—,later,—,—,for a machine with several screens of its own
-type-in-own-layout,input,"Type with one's own keyboard layout, whatever the machine's is",person,partial,built,v1,—,
-send-kept-keys,input,"Send the key combinations a browser or a device keeps for itself, from a menu",person,v1,built,v1,—,"Ctrl+Alt+Del, Alt+Tab, the Windows key, Ctrl+W"
-give-all-keys,input,Give every key to the machine while a session fills the screen,person,v1,built,v1,—,where the browser allows it
-map-modifier-keys,input,"Use a Mac keyboard on a Windows machine and the reverse, with the keys where the hands expect them",person,v1,v1,—,—,
-use-mouse-fully,input,"Use every mouse button and the wheel, in both directions",person,v1,partial,v1,—,"in a shell, for the programs that take the mouse"
-scroll-as-used-to,input,"Scroll with a trackpad as smoothly, as fast and in the direction one is used to",person,v1,partial,v1,—,whatever the machine's own system makes of a wheel
-type-clipboard,input,Type the clipboard's text into the machine key by key,person,later,v1,—,—,for a sign-in screen or a console that takes no clipboard
-compose-characters,input,Type in a language whose characters are composed of several keys,person,later,later,v1,—,
-hold-pointer,input,Hold the pointer inside the session for a program that needs it,person,later,later,—,—,
-copy-paste-text,exchange,Copy text on one side and paste it on the other,person,v1,partial,v1,—,
-copy-paste-rich,exchange,"Copy and paste a picture, or text with its formatting",person,built,no,—,—,VNC carries text alone
-copy-paste-files,exchange,Copy files on one side and paste them on the other,person,partial,no,—,—,"one's own files are pasted on the machine, folders later; the machine's are downloaded; VNC carries text alone"
-move-files,exchange,Move files between one's own device and the machine,person,later,no,later,—,a shell: in a panel beside it; a Windows machine: as a drive the machine sees; VNC moves no files
-drop-file,exchange,Drop a file onto a session to send it to the machine,person,built,no,later,—,VNC moves no files
-print-to-own-device,exchange,Print from the machine to a printer or a file of one's own,person,later,no,—,—,VNC carries no printing
-hear-sound,sound,Hear the machine's sound,person,later,no,—,—,VNC carries no sound
-use-microphone,sound,Speak to the machine through one's own microphone,person,later,no,—,—,VNC carries no sound
-use-camera,sound,Use one's own camera on the machine,person,no,no,—,—,a call is made on one's own device
-use-own-devices,sound,Use a USB device or a smart card of one's own on the machine,person,no,no,—,—,a browser hands neither to a page
-run-full-screen-programs,shell,"Run the programs that take the whole shell: editors, monitors, with colours and the mouse",system,—,—,v1,—,
-scroll-back,shell,"Scroll back through what the shell showed, and search it",person,—,—,v1,—,
-select-shell-text,shell,"Select the shell's text with the mouse or the keys, and copy it",person,—,—,v1,—,
-set-shell-look,shell,"Set the shell's text size, its font and its colours",person,—,—,v1,—,
-open-shell-link,shell,Open a web address the shell shows,person,—,—,later,—,
-split-shell,shell,"Open a further shell on the same machine, beside the first",person,—,—,later,—,
-forward-port,shell,Forward a port through the shell's connection,person,—,—,no,—,Away carries sessions and no other traffic
-use-on-phone,touch,"Find a machine and open it on a phone, with every page fitted to it",person,—,—,—,built,
-work-by-touch,touch,"Work by touch: tap to click, hold for the other button, two fingers to scroll",person,partial,partial,v1,—,"a desktop is worked as on a trackpad; tried with the touches a phone's browser has, in a browser on a computer; not yet on a phone"
-zoom-by-touch,touch,Zoom into the picture with two fingers and move around it,person,partial,partial,v1,—,"a Windows desktop has a computer's room on a phone; the part that shows follows the pointer; tried with a phone's touches in a computer's browser, not a phone"
-use-extra-keys,touch,"Use the keys a phone's keyboard lacks: Ctrl, Alt, Esc, Tab, the arrows, the function keys",person,partial,partial,v1,—,"with the phone's keyboard, which a tap brings where the pointer is the bar over text (not on a Mac: no shapes); tried in a browser on a computer, not on a phone"
-touch-as-trackpad,touch,"Move the pointer as on a trackpad, for small targets",person,partial,partial,—,—,"how a desktop is worked by touch; tried with the touches a phone's browser has, in a browser on a computer; not yet on a phone"
-send-real-touch,touch,Send touches to the machine as touches,person,later,—,—,—,for a Windows machine's own touch gestures
-add-to-home-screen,touch,Add Away to a phone's home screen and open it like an app,person,—,—,—,later,
-sign-in,signin,Sign in through the organisation's identity provider,person,—,—,—,built,over OpenID Connect
-sign-in-with-saml,signin,Sign in through an identity provider that speaks SAML only,person,—,—,—,no,OpenID Connect is the one way in
-stay-signed-in,signin,Stay signed in while the sign-in renews itself,system,—,—,—,built,
-sign-in-again,signin,"Sign in again when the sign-in has run out, with the open sessions kept",person,—,—,—,built,
-sign-out,signin,"Sign out, and end the sessions Away opened",person,—,—,—,built,
-be-oneself-on-machine,signin,"Be signed in on the machine as oneself, with nothing asked",system,v1,no,v1,—,"a Windows machine in a domain, and a shell that trusts Away; an ordinary account is enough; VNC knows no identity"
-use-kept-secret,signin,Be signed in with a name and password or a key that Away keeps for the machine,system,v1,built,v1,—,"for a machine that knows no directory; the secret never reaches the browser; over VNC the desktop's password, handed to the gateway for one session"
-type-credentials,signin,Type a name and a password when the machine asks for them,person,built,built,v1,—,
-remember-typed-credentials,signin,Have Away remember what one typed for a machine,person,later,later,later,—,
-choose-account,signin,Choose which of one's accounts to be on the machine as,person,later,—,later,—,
-reach-network-as-oneself,signin,Reach file shares and printers from the machine as oneself,system,v1,—,—,—,
-go-on-without-password,signin,Go on from the machine to a further one with nothing asked,person,no,—,no,—,the further machine is opened from Away: every connection starts there
-unlock-without-password,signin,Open a locked desktop again with nothing asked,person,v1,later,—,—,
-be-oneself-cloud-joined,signin,Be signed in as oneself on a Windows machine that is joined to a cloud directory only,system,later,—,—,—,
-check-machine-identity,signin,"Check that a machine is the one it claims to be, and refuse one that changed",system,built,later,v1,—,
-move-between-views,frame,"Move between home, the programs, the machines, the open sessions and the settings",person,—,—,—,built,"a rail of icons on a wide screen, a bar of icons on a phone"
-see-open-sessions,frame,"See the sessions that are open, and go to one",person,—,—,—,v1,
-find-from-anywhere,frame,Find a machine by its name from any page,person,—,—,—,v1,
-see-who-is-signed-in,frame,See which account is signed in,person,—,—,—,built,
-use-session-bar,frame,"Reach a session's own controls without leaving it: keys, clipboard, files, size, ending it",person,—,—,—,partial,
-give-session-the-window,frame,Give the machine the whole window while a session is open,system,—,—,—,built,a session with programs keeps the list of their windows beside them
-use-without-mouse,frame,"Use every page around a session with the keyboard alone, and with a screen reader",person,—,—,—,built,
-choose-language,frame,Use Away in one's own language,person,—,—,—,later,English first
-see-notices,frame,"Be told what happened meanwhile: a session ended, a request was answered",person,—,—,—,later,
-use-installed-app,frame,"Use an installed app instead of the browser, on a computer or a phone",person,—,—,—,no,the browser is the one way in
-see-machines,find,"See the machines one may reach, on a page of their own",person,—,—,—,built,
-search-machines,find,"Find a machine by its name, its address or its group",person,—,—,—,built,
-see-groups,find,See the machines in the groups an administrator made,person,—,—,—,built,
-see-last-used,find,See the machines used last,person,—,—,—,v1,
-keep-favourites,find,"Mark machines and programs as favourites, and see them on home",person,—,—,—,built,
-see-machine-details,find,"See what a machine is: its kind, its address, how one gets in",person,—,—,—,built,
-see-programs,find,"See the programs a Windows machine offers, and open one",person,—,—,—,built,
-see-all-programs,find,"See every program one may open on a page of their own, each as an entry, and find it by its name",person,—,—,—,built,"the programs of every machine one reaches, whichever machine offers them"
-choose-way-in,find,"Choose how to open a machine that offers more than one way: its desktop, its programs, its shell",person,—,—,—,v1,
-open-by-address,find,Open a machine from a link or a bookmark,person,—,—,—,built,
-see-machine-state,find,See whether a machine is on and can be reached,person,—,—,—,later,
-wake-machine,find,"Wake a machine that sleeps or is off, and connect once it is up",person,—,—,—,later,"needs a way into the machine's own network segment, or to its hypervisor"
-add-own-machine,find,Add a machine of one's own that nobody else sees,person,—,—,—,later,
-invite-to-session,together,Invite someone into a running session with a link,person,—,—,—,later,
-let-watch-only,together,Let someone watch without touching,person,—,—,—,later,
-hand-over-control,together,"Hand the keyboard and the mouse to someone else, and take them back",person,—,—,—,later,
-see-who-is-there,together,See who is in the session,person,—,—,—,later,
-join-to-help,together,"Join a person's session to help, once they agree",admin,—,—,—,later,
-invite-without-account,together,Invite someone who has no account,person,—,—,—,no,everyone in a session is known to the identity provider
-set-own-defaults,own,"Set how one's sessions open: their size, the picture, the keyboard layout",person,—,—,—,v1,
-set-per-machine,own,Keep one's settings for one machine apart from the rest,person,—,—,—,later,
-see-own-sessions,own,See one's own past sessions,person,—,—,—,later,
-forget-remembered,own,See and remove what Away remembers for oneself,person,—,—,—,later,
-report-problem,own,"Report a problem, with what Away knows of the session attached",person,—,—,—,later,
-keep-as-files,register,"Keep machines, groups and rules as files, applied as they change",operator,—,—,—,built,so they can live in a repository and be reviewed like code
-see-what-is-in-force,register,"See the machines, groups and rules that are in force, and the file each comes from",admin,—,—,—,built,
-see-refused-change,register,"See that a changed file was refused, and why, while what was in force stays",operator,—,—,—,built,
-add-machine-in-browser,register,"Add a machine in the browser: its address, its kind, how one gets in",admin,—,—,—,later,
-group-machines,register,Put machines in groups,admin,—,—,—,built,
-set-sign-in-way,register,"Say for a machine how people are signed in: as themselves, with a kept secret, or by typing",admin,—,—,—,partial,as themselves or by typing on a Windows machine; with a kept secret on a desktop over VNC alone so far
-keep-secret,register,"Keep a name and password or a key for a machine, never shown again",admin,—,—,—,partial,"a password is typed once on the administration's page and sealed to the issuer (ADR-0017); a name and password or a key for RDP and SSH not yet"
-change-kept-secret,register,Change a kept password on the machine by itself from time to time,system,—,—,—,no,Away keeps the secrets it needs and manages no others
-offer-programs,register,Say which programs of a Windows machine people may open,admin,—,—,—,built,
-give-program-icons,register,"Give a program an icon of its own, which people know it by",admin,—,—,—,built,"a picture among the files; Away serves it itself"
-read-programs-from-host,register,"Read the desktops and programs a farm of Windows machines publishes from the farm itself, as it changes",system,—,—,—,built,"the files name the farm's feed; Away asks it as an account of its own"
-set-connection-options,register,"Set how a machine is reached: its port, its screen, what may pass",admin,—,—,—,v1,
-test-machine,register,"Test a machine: is it reached, does signing in work, and if not, which step fails",admin,—,—,—,v1,
-know-machine-identity,register,"Say how a machine proves who it is, and accept a changed identity on purpose",admin,—,—,—,partial,"by an authority Away trusts, or by what the machine showed when it was first tested"
-take-from-directory,register,"Take machines over from the organisation's directory, and keep them in step",system,—,—,—,later,
-take-from-hypervisor,register,Take virtual machines over from a hypervisor,system,—,—,—,later,
-close-for-upkeep,register,"Close a machine for a while, and say why",admin,—,—,—,later,
-make-desktops,register,"Make, copy or hand out fresh desktops as people ask for them",system,—,—,—,no,Away reaches machines that exist
-install-helper-on-machine,register,Reach a machine through a helper installed on it,system,—,—,—,no,a machine is reached the way it already offers
-allow-by-group,rules,Allow a group of people to reach a machine or a group of machines,admin,—,—,—,built,
-show-only-allowed,rules,Show a person only the machines a rule gives them,system,—,—,—,built,
-see-who-reaches,rules,"See what a person reaches, and by which rule",admin,—,—,—,v1,
-take-people-from-provider,rules,"Take people and their groups from the identity provider, and keep none of its own",system,—,—,—,built,
-name-roles,rules,"Say who administers Away, who reads its records, and who only connects",admin,—,—,—,built,
-limit-clipboard,rules,"Allow or forbid the clipboard, in each direction",admin,—,—,—,v1,
-limit-files,rules,"Allow or forbid moving files, in each direction",admin,—,—,—,later,
-limit-other-channels,rules,"Allow or forbid printing, sound and the microphone",admin,—,—,—,later,
-allow-watch-only,rules,Allow looking at a machine without touching it,admin,—,—,—,later,
-end-when-idle,rules,"End a session nobody has used for a set time, with a warning before",system,—,—,—,v1,
-limit-length,rules,"End a session after a longest time, with a warning before",system,—,—,—,later,
-limit-count,rules,Limit how many sessions a person or a machine has at once,system,—,—,—,later,
-limit-by-time,rules,Allow a machine at certain hours only,admin,—,—,—,later,
-limit-by-place,rules,Allow a machine from certain networks or kinds of device only,admin,—,—,—,later,
-ask-again-first,rules,Ask for a fresh sign-in or a second factor before a machine opens,admin,—,—,—,later,
-ask-for-access,rules,"Let a person ask for a machine, and someone allow it for a while",person,—,—,—,later,
-ask-for-reason,rules,"Ask why before a machine opens, and keep the answer",admin,—,—,—,later,
-set-account-by-rule,rules,"Say by rule which account a group is on a machine as: their own, or a shared one",admin,—,—,—,later,
-get-in-without-provider,rules,Let an administrator in while the identity provider is down,operator,—,—,—,later,
-see-live-sessions,live,See who is connected to what right now,admin,—,—,—,v1,
-end-session,live,"End a session, or all of a person's",admin,—,—,—,v1,
-end-on-lost-right,live,End a person's sessions as soon as their right or their account is gone,system,—,—,—,v1,an account that is gone shows as a sign-in that can't be renewed: its sessions stop at once and end after the time the operator set
-watch-session,live,Watch a running session without taking part,admin,—,—,—,later,
-message-session,live,Send a message to the people in a session,admin,—,—,—,later,
-record-connections,records,"Keep a record of every connection: who, which machine, as whom, when, from where, how it ended",system,—,—,—,partial,
-record-sign-ins-made,records,Keep a record of every sign-in Away made on a machine for someone,system,—,—,—,v1,
-record-changes,records,"Keep a record of every change to machines, rules and settings",system,—,—,—,built,
-read-records,records,Read the records and search them,admin,—,—,—,v1,
-send-records-on,records,Send every record on to the organisation's own log system as it is written,system,—,—,—,v1,as lines a log collector reads
-record-moved-content,records,Keep a record of every file moved and of what the clipboard carried,system,—,—,—,partial,"each file that passed, with its name and its size; what the clipboard carried later"
-record-session,records,Record a session to play it back later,system,later,later,later,—,
-play-recording,records,"Play a recording back, at any speed and from any point",admin,later,later,later,—,
-search-recording,records,Find a moment in a recording by what was typed or shown,admin,no,no,later,—,"a shell is recorded as text, a desktop as pictures"
-tell-when-recorded,records,"Tell a person that their session is recorded, before it starts",system,—,—,—,later,
-keep-for-set-time,records,"Keep records and recordings for a set time, then remove them",system,—,—,—,later,
-show-tampering,records,Make a changed or missing record show,system,—,—,—,later,
-see-use-over-time,records,"See how Away is used over time: by whom, which machines, for how long",admin,—,—,—,later,
-install-with-chart,install,Install it on Kubernetes or OpenShift with one chart,operator,—,—,—,built,
-run-without-special-rights,install,Run with no special rights on the cluster,system,—,—,—,built,
-install-as-one-container,install,Run it as one container on one machine,operator,—,—,—,later,
-use-own-provider,install,"Use the identity provider that is there, over OpenID Connect",operator,—,—,—,built,
-name-account-claim,install,Say which part of a person's sign-in names their account on the machines,operator,—,—,—,v1,"a Windows domain knows a person by a name and an identifier of its own, a shell by another name"
-bring-provider-along,install,Bring an identity provider along for those who have none,operator,—,—,—,no,Away asks an identity provider and is none
-set-address,install,"Set the address it answers on, behind the reverse proxy that is there",operator,—,—,—,built,"shown behind OpenShift's router with routes, and behind an ingress controller on Kubernetes"
-use-own-certificates,install,"Use the cluster's certificates, or one's own",operator,—,—,—,built,"shown with the cluster's own certificate behind a router, and with one's own behind an ingress controller"
-connect-domain-authority,install,Choose who issues the sign-ins on a Windows domain's machines: Away's own authority or the organisation's,operator,—,—,—,v1,Away's own is made known to the domain once; the organisation's issues on Away's request; an installation without a domain sets neither
-certify-domain-controllers,install,"Give a domain's controllers the certificates they need, where the domain has no authority of its own",operator,—,—,—,v1,"signing in with a certificate needs them, and Away's own authority issues them on the operator's request"
-make-shells-trust,install,"Have the shells trust Away's sign-in, with one line on each machine",operator,—,—,—,v1,
-sign-apart,install,"Run the part that signs people in on machines apart from the rest, with rights of its own",operator,—,—,—,built,
-protect-secrets,install,"Keep what has to stay secret encrypted, with the key kept elsewhere",system,—,—,—,built,
-check-setup,install,"Check the whole setup and say what is wrong: the provider, the authority, each kind of machine",operator,—,—,—,v1,
-name-support-contact,install,"Say whom people turn to, and show it wherever something fails",operator,—,—,—,built,
-reach-other-networks,install,"Reach machines in a network Away is not in, through a relay placed there",operator,—,—,—,later,
-carry-other-traffic,install,"Carry other traffic to the machines' network, as a private network would",operator,—,—,—,no,Away carries sessions and no other traffic
-update-in-one-step,operate,"Update to a new version in one step, with people told and their desktops back by themselves",operator,—,—,—,v1,
-go-back-a-version,operate,Go back to the version before,operator,—,—,—,later,
-see-health,operate,See whether Away and what it rests on are well,operator,—,—,—,v1,
-give-measures,operate,"Give the monitoring that is there its measures: sessions, sign-ins, failures, delay",system,—,—,—,partial,"each part gives its own: its version, its start, whether it is ready, the requests it answered; those of sessions and sign-ins come with them"
-write-logs,operate,Write what happens as lines a log collector reads,system,—,—,—,built,
-back-up,operate,Back up what Away holds and bring it back elsewhere,operator,—,—,—,later,
-run-several,operate,"Run more than one instance, so that load is shared and one may fail",operator,—,—,—,later,
-do-by-script,operate,Do by a script everything an administrator does in the browser,operator,—,—,—,later,
-collect-for-support,operate,"Collect what a helper needs to see into one file, with every secret left out",operator,—,—,—,later,
-verify-image,check,Check that an image is the one the project built,anyone,—,—,—,built,
-see-image-contents,check,"See what an image holds: every part, its version, its licence",anyone,—,—,—,built,
-build-from-source,check,Build it from its source with one command,anyone,—,—,—,built,
-run-its-tests,check,"Run its tests on one's own machine, against a real server of each protocol",anyone,—,—,—,v1,
-call-nobody-else,check,"Run it with no call to anyone outside: no fonts, scripts, statistics or update checks",system,—,—,—,built,
-see-version-and-licences,check,"See in Away itself which version runs, where its source is and the licences of what it is built from",anyone,—,—,—,built,
-report-in-private,check,"Report a security hole in private, and learn what happens next",anyone,—,—,—,built,
+key,area,capability,who,rdp,vnc,ssh,kvm,sol,away,note
+open-desktop,open,Open a machine's desktop,person,partial,built,—,—,—,—,
+open-program,open,"Open one program of a Windows machine, without its desktop",person,built,—,—,—,—,—,"a program the machine publishes for remote use; a screen of Windows' own, such as its question before a program changes the machine, shows whole"
+switch-programs,open,"Switch between the programs open on a machine, each in a window of its own",person,v1,—,—,—,—,—,one sign-in on the machine holds them all
+list-open-windows,open,"See a machine's open windows in a list beside them, and bring one to the front, also one made small",person,partial,—,—,—,—,—,"programs bring no task bar of the machine's, so the list is how a window that was made small is reached"
+open-shell,open,Open a shell on a machine,person,—,—,v1,—,—,—,
+open-several,open,Keep several machines open at once and move between them,person,v1,v1,v1,v1,v1,—,
+open-in-own-tab,open,Open a session in a browser tab or window of its own,person,v1,v1,v1,v1,v1,—,
+see-connecting-steps,open,"See how far a connection has come, and which step failed and why",person,built,built,v1,v1,v1,—,"reaching the machine, checking who it is, signing in, the first picture"
+reconnect-by-itself,open,Come back to a session by itself after the connection dropped,system,v1,v1,v1,v1,v1,—,"A desktop keeps running, Away briefly holds a shell and each console channel recovers separately. Input is never replayed"
+keep-while-away,open,"Leave a session running while the browser is closed, and pick it up again",person,partial,v1,later,—,—,—,"a desktop goes on running on its machine; a shell has to be held by Away; on a farm, home shows what was left as Apps or a Desktop, and a click picks it up"
+leave-or-sign-out,open,Choose between leaving a desktop running and signing out of the machine,person,no,—,—,—,—,—,"Away only ends the connection, so that a desktop is taken along to another device; signing out is done at the machine"
+see-why-ended,open,"See why a session ended, and open it again from there",person,v1,v1,v1,v1,v1,—,"nobody used it, an administrator ended it, the right to it is gone, the machine closed it, it was opened elsewhere"
+see-in-use,open,"See that a desktop is in use by someone else, where opening it would take it from them or show their screen",person,v1,v1,—,—,—,—,"a desktop with one screen for everyone, or one account that several people are signed in with"
+start-with-command,open,Open a machine straight into a given program or command,admin,later,—,later,—,—,—,
+programs-of-several-machines,open,"See the programs of several machines side by side, in one list of windows",person,later,—,—,—,—,—,in the first release each machine's programs are a session of their own
+use-tray-icons,open,Use the small icons a program puts beside the machine's clock,person,later,—,—,—,—,—,for a program that hides its window there
+follow-broker,open,Reach a farm of Windows machines through its broker and land on the right one,system,built,—,—,—,—,—,"a machine's file names its collection and the machines that serve it; Away goes where the broker sends it, and to no machine the file doesn't name"
+take-licence,open,Take the licence that a machine for many people hands every client,system,built,—,—,—,—,—,a Windows machine that serves desktops or programs to many people asks every client to take one before it shows anything
+jump-through,open,Reach a shell that is only reachable through another machine,system,—,—,later,—,—,—,
+open-other-kinds,open,"Open a Telnet connection, a database or a web page",person,—,—,—,—,—,no,"Away carries desktop, program, shell and physical console sessions"
+fit-to-window,picture,"Fit the machine's screen to the window, and follow when its size changes",person,v1,built,v1,v1,—,—,A Windows desktop and a shell take the size of the window. Away scales the physical screen locally
+fill-screen,picture,Fill the whole screen with a session,person,v1,built,v1,v1,v1,—,where the browser can; a phone's browser may not
+sharp-on-dense-screen,picture,Show a sharp picture on a high-density screen,system,v1,later,v1,—,—,—,a desktop over VNC has the size its machine gives it
+exact-at-rest,picture,"Show a screen at rest exactly, pixel for pixel",system,v1,built,—,—,—,—,
+adapt-to-line,picture,"Give up detail while the picture moves or the line is slow, and restore it after",system,v1,v1,—,—,—,—,
+choose-sharper-or-faster,picture,Choose between a sharper and a faster picture by hand,person,later,later,—,—,—,—,
+desktop-as-at-machine,picture,"Show the desktop as it looks at the machine: its background, smooth fonts, its effects",system,v1,—,—,—,—,—,
+pointer-without-delay,picture,"Draw the pointer on one's own device, so that it moves without delay",system,built,v1,—,—,—,—,
+play-video-smoothly,picture,Play a video on the machine smoothly,system,later,no,—,—,—,—,the browser plays the machine's own video stream; VNC has none
+show-whole-pictures,picture,"Show each change of the picture whole, never in pieces",system,later,later,—,—,—,—,
+machine-made-pictures,picture,"Take a Windows machine's picture whole, as the machine composes it, at the pace the browser shows it",system,later,no,—,—,—,—,VNC sends what changed as rectangles alone
+leave-out-effects,picture,"Leave out a machine's animations and background, for a faster picture",person,later,no,—,—,—,—,VNC has no way to ask a machine for it
+several-screens,picture,Spread a machine over several of one's own screens,person,later,no,—,—,—,—,VNC shows the machine's own screens as they are
+choose-machine-screen,picture,Choose which of a machine's screens to see,person,—,later,—,—,—,—,for a machine with several screens of its own
+type-in-own-layout,input,"Type with one's own keyboard layout, whatever the machine's is",person,partial,built,v1,—,—,—,
+send-kept-keys,input,"Send the key combinations a browser or a device keeps for itself, from a menu",person,v1,built,v1,v1,—,—,"Ctrl+Alt+Del, Alt+Tab, the Windows key, Ctrl+W"
+give-all-keys,input,Give every key to the machine while a session fills the screen,person,v1,built,v1,v1,—,—,where the browser allows it
+map-modifier-keys,input,"Use a Mac keyboard on a Windows machine and the reverse, with the keys where the hands expect them",person,v1,v1,—,—,—,—,
+use-mouse-fully,input,"Use every mouse button and the wheel, in both directions",person,v1,partial,v1,v1,—,—,"in a shell, for the programs that take the mouse"
+scroll-as-used-to,input,"Scroll with a trackpad as smoothly, as fast and in the direction one is used to",person,v1,partial,v1,—,—,—,whatever the machine's own system makes of a wheel
+type-clipboard,input,Type the clipboard's text into the machine key by key,person,later,v1,—,—,—,—,for a sign-in screen or a console that takes no clipboard
+compose-characters,input,Type in a language whose characters are composed of several keys,person,later,later,v1,—,—,—,
+hold-pointer,input,Hold the pointer inside the session for a program that needs it,person,later,later,—,—,—,—,
+copy-paste-text,exchange,Copy text on one side and paste it on the other,person,v1,partial,v1,—,—,—,
+copy-paste-rich,exchange,"Copy and paste a picture, or text with its formatting",person,built,no,—,—,—,—,VNC carries text alone
+copy-paste-files,exchange,Copy files on one side and paste them on the other,person,partial,no,—,—,—,—,"one's own files are pasted on the machine, folders later; the machine's are downloaded; VNC carries text alone"
+move-files,exchange,Move files between one's own device and the machine,person,later,no,later,—,—,—,a shell: in a panel beside it; a Windows machine: as a drive the machine sees; VNC moves no files
+drop-file,exchange,Drop a file onto a session to send it to the machine,person,built,no,later,—,—,—,VNC moves no files
+print-to-own-device,exchange,Print from the machine to a printer or a file of one's own,person,later,no,—,—,—,—,VNC carries no printing
+hear-sound,sound,Hear the machine's sound,person,later,no,—,—,—,—,VNC carries no sound
+use-microphone,sound,Speak to the machine through one's own microphone,person,later,no,—,—,—,—,VNC carries no sound
+use-camera,sound,Use one's own camera on the machine,person,no,no,—,—,—,—,a call is made on one's own device
+use-own-devices,sound,Use a USB device or a smart card of one's own on the machine,person,no,no,—,—,—,—,a browser hands neither to a page
+run-full-screen-programs,shell,"Run the programs that take the whole shell: editors, monitors, with colours and the mouse",system,—,—,v1,—,—,—,
+scroll-back,shell,Scroll back through the text of a shell or serial console and search it,person,—,—,v1,—,v1,—,
+select-shell-text,shell,Select and copy text from a shell or serial console,person,—,—,v1,—,v1,—,
+set-shell-look,shell,"Set the shell's text size, its font and its colours",person,—,—,v1,—,—,—,
+open-shell-link,shell,Open a web address the shell shows,person,—,—,later,—,—,—,
+split-shell,shell,"Open a further shell on the same machine, beside the first",person,—,—,later,—,—,—,
+forward-port,shell,Forward a port through the shell's connection,person,—,—,no,—,—,—,Away carries sessions and no other traffic
+open-kvm,console,Open the physical screen and work the keyboard and pointer during startup,person,—,—,—,v1,—,—,Available when the controller offers KVM even if the operating system is unavailable
+follow-video,console,Follow a change of screen size or a loss and return of the video signal,system,—,—,—,v1,—,—,Show when the signal is absent and map the pointer to the new picture before accepting clicks
+open-serial,console,"Open the serial console, read its output and send text and control keys",person,—,—,—,—,v1,—,Use the port the controller redirects. A connected port can be silent until firmware or the operating system sends output
+split-console,console,"See screen and serial side by side, or switch between them on a phone",person,—,—,—,v1,v1,—,Open either channel alone or both together when the machine and the rules allow it
+focus-console,console,Choose which channel receives the keyboard and see that choice before typing,person,—,—,—,v1,v1,—,Release held inputs on a switch. The pointer belongs to the physical screen
+console-busy,console,"Keep working when one channel is busy, silent or disconnected",person,—,—,—,v1,v1,—,Retry just that channel without displacing its user or redirecting input to the other
+end-console,console,Release the connections when the last participant leaves the console,system,—,—,—,v1,v1,—,Leave the physical machine running and release the controller slots
+use-on-phone,touch,"Find a machine and open it on a phone, with every page fitted to it",person,—,—,—,—,—,built,
+work-by-touch,touch,"Work by touch: tap to click, hold for the other button, two fingers to scroll",person,partial,partial,v1,v1,—,—,"a desktop is worked as on a trackpad; tried with the touches a phone's browser has, in a browser on a computer; not yet on a phone"
+zoom-by-touch,touch,Zoom into the picture with two fingers and move around it,person,partial,partial,v1,v1,—,—,"a Windows desktop has a computer's room on a phone; the part that shows follows the pointer; tried with a phone's touches in a computer's browser, not a phone"
+use-extra-keys,touch,"Use the keys a phone's keyboard lacks: Ctrl, Alt, Esc, Tab, the arrows, the function keys",person,partial,partial,v1,v1,v1,—,"with the phone's keyboard, which a tap brings where the pointer is the bar over text (not on a Mac: no shapes); tried in a browser on a computer, not on a phone"
+touch-as-trackpad,touch,"Move the pointer as on a trackpad, for small targets",person,partial,partial,—,v1,—,—,"how a desktop is worked by touch; tried with the touches a phone's browser has, in a browser on a computer; not yet on a phone"
+send-real-touch,touch,Send touches to the machine as touches,person,later,—,—,—,—,—,for a Windows machine's own touch gestures
+add-to-home-screen,touch,Add Away to a phone's home screen and open it like an app,person,—,—,—,—,—,later,
+sign-in,signin,Sign in through the organisation's identity provider,person,—,—,—,—,—,built,over OpenID Connect
+sign-in-with-saml,signin,Sign in through an identity provider that speaks SAML only,person,—,—,—,—,—,no,OpenID Connect is the one way in
+stay-signed-in,signin,Stay signed in while the sign-in renews itself,system,—,—,—,—,—,built,
+sign-in-again,signin,"Sign in again when the sign-in has run out, with the open sessions kept",person,—,—,—,—,—,built,
+sign-out,signin,"Sign out, and end the sessions Away opened",person,—,—,—,—,—,built,
+be-oneself-on-machine,signin,"Be signed in on the machine as oneself, with nothing asked",system,v1,no,v1,—,—,—,"a Windows machine in a domain, and a shell that trusts Away; an ordinary account is enough; VNC knows no identity"
+use-kept-secret,signin,Be signed in with a name and password or a key that Away keeps for the machine,system,v1,built,v1,v1,v1,—,The issuer releases the kept secret to the gateway for one sign-in. Neither the person opening the session nor an MCP client receives it
+type-credentials,signin,Type a name and a password when the machine asks for them,person,built,built,v1,—,—,—,
+remember-typed-credentials,signin,Have Away remember what one typed for a machine,person,later,later,later,—,—,—,
+choose-account,signin,Choose which of one's accounts to be on the machine as,person,later,—,later,—,—,—,
+reach-network-as-oneself,signin,Reach file shares and printers from the machine as oneself,system,v1,—,—,—,—,—,
+go-on-without-password,signin,Go on from the machine to a further one with nothing asked,person,no,—,no,—,—,—,the further machine is opened from Away: every connection starts there
+unlock-without-password,signin,Open a locked desktop again with nothing asked,person,v1,later,—,—,—,—,
+be-oneself-cloud-joined,signin,Be signed in as oneself on a Windows machine that is joined to a cloud directory only,system,later,—,—,—,—,—,
+check-machine-identity,signin,"Check that a machine is the one it claims to be, and refuse one that changed",system,built,later,v1,v1,v1,—,
+move-between-views,frame,"Move between home, the programs, the machines, the open sessions and the settings",person,—,—,—,—,—,built,"a rail of icons on a wide screen, a bar of icons on a phone"
+see-open-sessions,frame,"See the sessions that are open, and go to one",person,—,—,—,—,—,v1,
+find-from-anywhere,frame,Find a machine by its name from any page,person,—,—,—,—,—,v1,
+see-who-is-signed-in,frame,See which account is signed in,person,—,—,—,—,—,built,
+use-session-bar,frame,"Reach a session's own controls without leaving it: keys, clipboard, files, size, ending it",person,—,—,—,—,—,partial,
+give-session-the-window,frame,Give the machine the whole window while a session is open,system,—,—,—,—,—,built,a session with programs keeps the list of their windows beside them
+use-without-mouse,frame,"Use every page around a session with the keyboard alone, and with a screen reader",person,—,—,—,—,—,built,
+choose-language,frame,Use Away in one's own language,person,—,—,—,—,—,later,English first
+see-notices,frame,"Be told what happened meanwhile: a session ended, a request was answered",person,—,—,—,—,—,later,
+use-installed-app,frame,"Use an installed app instead of the browser, on a computer or a phone",person,—,—,—,—,—,no,"People work in the browser, including when they give an MCP client access to a session"
+see-machines,find,"See the machines one may reach, on a page of their own",person,—,—,—,—,—,built,
+search-machines,find,"Find a machine by its name, its address or its group",person,—,—,—,—,—,built,
+see-groups,find,See the machines in the groups an administrator made,person,—,—,—,—,—,built,
+see-last-used,find,See the machines used last,person,—,—,—,—,—,v1,
+keep-favourites,find,"Mark machines and programs as favourites, and see them on home",person,—,—,—,—,—,built,
+see-machine-details,find,"See what a machine is: its kind, its address, how one gets in",person,—,—,—,—,—,built,
+see-programs,find,"See the programs a Windows machine offers, and open one",person,—,—,—,—,—,built,
+see-all-programs,find,"See every program one may open on a page of their own, each as an entry, and find it by its name",person,—,—,—,—,—,built,"the programs of every machine one reaches, whichever machine offers them"
+choose-way-in,find,"Choose a desktop, a program, a shell or the physical console on a machine",person,—,—,—,—,—,v1,
+open-by-address,find,Open a machine from a link or a bookmark,person,—,—,—,—,—,built,
+see-machine-state,find,See whether a machine is on and can be reached,person,—,—,—,—,—,later,
+wake-machine,find,"Wake a machine that sleeps or is off, and connect once it is up",person,—,—,—,—,—,later,"needs a way into the machine's own network segment, or to its hypervisor"
+add-own-machine,find,Add a machine of one's own that nobody else sees,person,—,—,—,—,—,later,
+invite-to-session,together,Invite someone into a running session with a link,person,—,—,—,—,—,later,
+let-watch-only,together,Let someone watch without touching,person,—,—,—,—,—,later,
+hand-over-control,together,"Hand the keyboard and the mouse to someone else, and take them back",person,—,—,—,—,—,later,
+see-who-is-there,together,See who is in the session,person,—,—,—,—,—,later,
+join-to-help,together,"Join a person's session to help, once they agree",admin,—,—,—,—,—,later,
+invite-without-account,together,Invite someone who has no account,person,—,—,—,—,—,no,everyone in a session is known to the identity provider
+mcp-list,mcp,"List the machines, ways in and sessions the client may use",system,—,—,—,—,—,v1,List only what the signed-in person and the client are both allowed to discover
+mcp-grant,mcp,"Choose a client, a session or a named machine, a channel and an expiry for Read and Write",person,—,—,—,—,—,v1,Read permits observation. Write permits input. Opening a new session needs its own permission
+mcp-attach,mcp,Join a session without launching anything or taking its keyboard,system,—,—,—,—,—,v1,Attach to the same gateway session. Leave the other participants connected when the client disconnects
+mcp-open,mcp,Open an approved session for the person and let them join it in the browser,system,—,—,—,—,—,v1,"Opening requires Write, control and permission for the named way in. Starting a published program also requires its exact name"
+mcp-read-picture,mcp,"Read a current picture of the desktop, published program or physical screen",system,v1,v1,—,v1,—,—,"Return the permitted view, its size and frame identity. Show when the picture is unavailable"
+mcp-read-text,mcp,Read the output of a shell or serial console from a position,system,—,—,v1,—,v1,—,Expose only text in the grant. Indicate a gap when older output has fallen out of the buffer
+mcp-write-picture,mcp,"Send keys, type text, move the pointer, click, drag and scroll",system,v1,v1,—,v1,—,—,The client names the screen and its current geometry. Never act on coordinates from a different screen
+mcp-write-text,mcp,"Write text, line endings and control keys to a shell or serial console",system,—,—,v1,—,v1,—,Send input to that session through its terminal. Report acceptance separately from what the program does
+mcp-presence,mcp,See which client is watching or controlling the session and when access ends,person,—,—,—,—,—,v1,"Keep this visible while sharing, including when the session bar is closed"
+mcp-reclaim,mcp,Take back control and let the client continue to read,person,—,—,—,—,—,v1,One writer at a time. Discard queued client input and release keys and mouse buttons during handover
+mcp-pause,mcp,Pause sharing for private input and resume from a fresh view,person,—,—,—,—,—,v1,Hide the pause interval from both live reads and history. Resuming requires checking the current view
+mcp-disconnect,mcp,Release an MCP attachment without ending another participant's connection,system,—,—,—,—,—,v1,Release any control the client held and leave other attachments in place
+mcp-stop,mcp,Stop sharing with the client while continuing to work,person,—,—,—,—,—,v1,"Stop reads and writes on expiry, loss of permission or withdrawal. A reconnect cannot restore old rights"
+mcp-once,mcp,"Reject repeated or stale input, including after a lost reply",system,—,—,—,—,—,v1,"Give each write an identity and order. When delivery is uncertain, observe the session again before deciding what to do"
+set-own-defaults,own,"Set how one's sessions open: their size, the picture, the keyboard layout",person,—,—,—,—,—,v1,
+set-per-machine,own,Keep one's settings for one machine apart from the rest,person,—,—,—,—,—,later,
+see-own-sessions,own,See one's own past sessions,person,—,—,—,—,—,later,
+forget-remembered,own,See and remove what Away remembers for oneself,person,—,—,—,—,—,later,
+report-problem,own,"Report a problem, with what Away knows of the session attached",person,—,—,—,—,—,later,
+keep-as-files,register,"Keep machines, groups and rules as files, applied as they change",operator,—,—,—,—,—,built,so they can live in a repository and be reviewed like code
+see-what-is-in-force,register,"See the machines, groups and rules that are in force, and the file each comes from",admin,—,—,—,—,—,built,
+see-refused-change,register,"See that a changed file was refused, and why, while what was in force stays",operator,—,—,—,—,—,built,
+add-machine-in-browser,register,"Add a machine in the browser: its address, its kind, how one gets in",admin,—,—,—,—,—,later,
+group-machines,register,Put machines in groups,admin,—,—,—,—,—,built,
+set-sign-in-way,register,"Say for a machine how people are signed in: as themselves, with a kept secret, or by typing",admin,—,—,—,—,—,partial,as themselves or by typing on a Windows machine; with a kept secret on a desktop over VNC alone so far
+keep-secret,register,"Keep a name and password or a key for a machine, never shown again",admin,—,—,—,—,—,partial,"The password store serves VNC today. Controller accounts, RDP accounts and SSH keys are planned"
+change-kept-secret,register,Change a kept password on the machine by itself from time to time,system,—,—,—,—,—,no,Away keeps the secrets it needs and manages no others
+offer-programs,register,Say which programs of a Windows machine people may open,admin,—,—,—,—,—,built,
+give-program-icons,register,"Give a program an icon of its own, which people know it by",admin,—,—,—,—,—,built,a picture among the files; Away serves it itself
+read-programs-from-host,register,"Read the desktops and programs a farm of Windows machines publishes from the farm itself, as it changes",system,—,—,—,—,—,built,the files name the farm's feed; Away asks it as an account of its own
+set-connection-options,register,"Set how a machine is reached: its port, its screen, what may pass",admin,—,—,—,—,—,v1,
+test-machine,register,"Test a machine: is it reached, does signing in work, and if not, which step fails",admin,—,—,—,—,—,v1,
+know-machine-identity,register,"Say how a machine proves who it is, and accept a changed identity on purpose",admin,—,—,—,—,—,partial,"by an authority Away trusts, or by what the machine showed when it was first tested"
+take-from-directory,register,"Take machines over from the organisation's directory, and keep them in step",system,—,—,—,—,—,later,
+take-from-hypervisor,register,Take virtual machines over from a hypervisor,system,—,—,—,—,—,later,
+close-for-upkeep,register,"Close a machine for a while, and say why",admin,—,—,—,—,—,later,
+make-desktops,register,"Make, copy or hand out fresh desktops as people ask for them",system,—,—,—,—,—,no,Away reaches machines that exist
+install-helper-on-machine,register,Reach a machine through a helper installed on it,system,—,—,—,—,—,no,a machine is reached the way it already offers
+register-console,register,"Link a controller to a machine and name its allowed channels, identity and kept account",operator,—,—,—,—,—,v1,A controller may offer just one channel. It can serve a machine that has no desktop entry
+allow-by-group,rules,Allow a group of people to reach a machine or a group of machines,admin,—,—,—,—,—,built,
+show-only-allowed,rules,Show a person only the machines a rule gives them,system,—,—,—,—,—,built,
+see-who-reaches,rules,"See what a person reaches, and by which rule",admin,—,—,—,—,—,v1,
+take-people-from-provider,rules,"Take people and their groups from the identity provider, and keep none of its own",system,—,—,—,—,—,built,
+name-roles,rules,"Say who administers Away, who reads its records, and who only connects",admin,—,—,—,—,—,built,
+limit-clipboard,rules,"Allow or forbid the clipboard, in each direction",admin,—,—,—,—,—,v1,
+limit-files,rules,"Allow or forbid moving files, in each direction",admin,—,—,—,—,—,later,
+limit-other-channels,rules,"Allow or forbid printing, sound and the microphone",admin,—,—,—,—,—,later,
+allow-watch-only,rules,Allow looking at a machine without touching it,admin,—,—,—,—,—,later,
+end-when-idle,rules,"End a session nobody has used for a set time, with a warning before",system,—,—,—,—,—,v1,
+limit-length,rules,"End a session after a longest time, with a warning before",system,—,—,—,—,—,later,
+limit-count,rules,Limit how many sessions a person or a machine has at once,system,—,—,—,—,—,later,
+limit-by-time,rules,Allow a machine at certain hours only,admin,—,—,—,—,—,later,
+limit-by-place,rules,Allow a machine from certain networks or kinds of device only,admin,—,—,—,—,—,later,
+ask-again-first,rules,Ask for a fresh sign-in or a second factor before a machine opens,admin,—,—,—,—,—,later,
+ask-for-access,rules,"Let a person ask for a machine, and someone allow it for a while",person,—,—,—,—,—,later,
+ask-for-reason,rules,"Ask why before a machine opens, and keep the answer",admin,—,—,—,—,—,later,
+set-account-by-rule,rules,"Say by rule which account a group is on a machine as: their own, or a shared one",admin,—,—,—,—,—,later,
+get-in-without-provider,rules,Let an administrator in while the identity provider is down,operator,—,—,—,—,—,later,
+allow-console,rules,Set viewing and input rights for each console channel independently of desktop access,operator,—,—,—,—,—,v1,Rules name each channel. Having access to a machine through RDP grants neither
+allow-mcp,rules,"Limit which clients may read, write, join or open sessions on each machine",operator,—,—,—,—,—,v1,Apply machine and channel rules first. A person can only narrow them when granting access
+see-live-sessions,live,See who is connected to what right now,admin,—,—,—,—,—,v1,
+end-session,live,"End a session, or all of a person's",admin,—,—,—,—,—,v1,
+end-on-lost-right,live,End a person's sessions as soon as their right or their account is gone,system,—,—,—,—,—,v1,an account that is gone shows as a sign-in that can't be renewed: its sessions stop at once and end after the time the operator set
+watch-session,live,Watch a running session without taking part,admin,—,—,—,—,—,later,
+message-session,live,Send a message to the people in a session,admin,—,—,—,—,—,later,
+record-connections,records,"Keep a record of every connection: who, which machine, as whom, when, from where, how it ended",system,—,—,—,—,—,partial,
+record-sign-ins-made,records,Keep a record of every sign-in Away made on a machine for someone,system,—,—,—,—,—,v1,
+record-changes,records,"Keep a record of every change to machines, rules and settings",system,—,—,—,—,—,built,
+read-records,records,Read the records and search them,admin,—,—,—,—,—,v1,
+send-records-on,records,Send every record on to the organisation's own log system as it is written,system,—,—,—,—,—,v1,as lines a log collector reads
+record-moved-content,records,Keep a record of every file moved and of what the clipboard carried,system,—,—,—,—,—,partial,"each file that passed, with its name and its size; what the clipboard carried later"
+record-session,records,Record a session to play it back later,system,later,later,later,—,—,—,
+play-recording,records,"Play a recording back, at any speed and from any point",admin,later,later,later,—,—,—,
+search-recording,records,Find a moment in a recording by what was typed or shown,admin,no,no,later,—,—,—,"a shell is recorded as text, a desktop as pictures"
+tell-when-recorded,records,"Tell a person that their session is recorded, before it starts",system,—,—,—,—,—,later,
+keep-for-set-time,records,"Keep records and recordings for a set time, then remove them",system,—,—,—,—,—,later,
+show-tampering,records,Make a changed or missing record show,system,—,—,—,—,—,later,
+see-use-over-time,records,"See how Away is used over time: by whom, which machines, for how long",admin,—,—,—,—,—,later,
+record-mcp,records,"Record who granted access, which client acted, on which channel and with what result",system,—,—,—,—,—,v1,"Record action type and outcome, including refusals and takeover. Omit pictures, typed text, terminal output and secrets"
+install-with-chart,install,Install it on Kubernetes or OpenShift with one chart,operator,—,—,—,—,—,built,
+run-without-special-rights,install,Run with no special rights on the cluster,system,—,—,—,—,—,built,
+install-as-one-container,install,Run it as one container on one machine,operator,—,—,—,—,—,later,
+use-own-provider,install,"Use the identity provider that is there, over OpenID Connect",operator,—,—,—,—,—,built,
+name-account-claim,install,Say which part of a person's sign-in names their account on the machines,operator,—,—,—,—,—,v1,"a Windows domain knows a person by a name and an identifier of its own, a shell by another name"
+bring-provider-along,install,Bring an identity provider along for those who have none,operator,—,—,—,—,—,no,Away asks an identity provider and is none
+set-address,install,"Set the address it answers on, behind the reverse proxy that is there",operator,—,—,—,—,—,built,"shown behind OpenShift's router with routes, and behind an ingress controller on Kubernetes"
+use-own-certificates,install,"Use the cluster's certificates, or one's own",operator,—,—,—,—,—,built,"shown with the cluster's own certificate behind a router, and with one's own behind an ingress controller"
+connect-domain-authority,install,Choose who issues the sign-ins on a Windows domain's machines: Away's own authority or the organisation's,operator,—,—,—,—,—,v1,Away's own is made known to the domain once; the organisation's issues on Away's request; an installation without a domain sets neither
+certify-domain-controllers,install,"Give a domain's controllers the certificates they need, where the domain has no authority of its own",operator,—,—,—,—,—,v1,"signing in with a certificate needs them, and Away's own authority issues them on the operator's request"
+make-shells-trust,install,"Have the shells trust Away's sign-in, with one line on each machine",operator,—,—,—,—,—,v1,
+sign-apart,install,"Run the part that signs people in on machines apart from the rest, with rights of its own",operator,—,—,—,—,—,built,
+protect-secrets,install,"Keep what has to stay secret encrypted, with the key kept elsewhere",system,—,—,—,—,—,built,
+check-setup,install,"Check the whole setup and say what is wrong: the provider, the authority, each kind of machine",operator,—,—,—,—,—,v1,
+name-support-contact,install,"Say whom people turn to, and show it wherever something fails",operator,—,—,—,—,—,built,
+reach-other-networks,install,"Reach machines in a network Away is not in, through a relay placed there",operator,—,—,—,—,—,later,
+carry-other-traffic,install,"Carry other traffic to the machines' network, as a private network would",operator,—,—,—,—,—,no,Away carries sessions and no other traffic
+update-in-one-step,operate,"Update to a new version in one step, with people told and their desktops back by themselves",operator,—,—,—,—,—,v1,
+go-back-a-version,operate,Go back to the version before,operator,—,—,—,—,—,later,
+see-health,operate,See whether Away and what it rests on are well,operator,—,—,—,—,—,v1,
+give-measures,operate,"Give the monitoring that is there its measures: sessions, sign-ins, failures, delay",system,—,—,—,—,—,partial,"each part gives its own: its version, its start, whether it is ready, the requests it answered; those of sessions and sign-ins come with them"
+write-logs,operate,Write what happens as lines a log collector reads,system,—,—,—,—,—,built,
+back-up,operate,Back up what Away holds and bring it back elsewhere,operator,—,—,—,—,—,later,
+run-several,operate,"Run more than one instance, so that load is shared and one may fail",operator,—,—,—,—,—,later,
+do-by-script,operate,Do by a script everything an administrator does in the browser,operator,—,—,—,—,—,later,
+collect-for-support,operate,"Collect what a helper needs to see into one file, with every secret left out",operator,—,—,—,—,—,later,
+verify-image,check,Check that an image is the one the project built,anyone,—,—,—,—,—,built,
+see-image-contents,check,"See what an image holds: every part, its version, its licence",anyone,—,—,—,—,—,built,
+build-from-source,check,Build it from its source with one command,anyone,—,—,—,—,—,built,
+run-its-tests,check,"Run its tests on one's own machine, against a real server of each protocol",anyone,—,—,—,—,—,v1,
+call-nobody-else,check,"Run it with no call to anyone outside: no fonts, scripts, statistics or update checks",system,—,—,—,—,—,built,
+see-version-and-licences,check,"See in Away itself which version runs, where its source is and the licences of what it is built from",anyone,—,—,—,—,—,built,
+report-in-private,check,"Report a security hole in private, and learn what happens next",anyone,—,—,—,—,—,built,

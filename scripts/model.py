@@ -12,7 +12,7 @@ What Away is for is two files in spec/goals/:
 What Away does is three files in spec/capabilities/:
   areas.csv         the areas, each with its part and the goal it is for
   capabilities.csv  one row a capability: who it is for, and where it stands for a session
-                    over each protocol (rdp, vnc, ssh) or for Away itself (away)
+                    over each protocol (rdp, vnc, ssh, kvm, sol) or for Away itself (away)
   expectations.csv  one row a thing people expect of remote access they run themselves,
                     with the capabilities that meet it
 Every area and every expectation is for one goal, so each capability leads up to a goal.
@@ -95,7 +95,7 @@ CHARACTERISTICS = ['functional suitability', 'performance efficiency', 'compatib
                    'reliability', 'security', 'maintainability', 'flexibility', 'safety']
 PARTS = [('session', 'in a session', 'session.md'), ('app', 'around the sessions', 'app.md'),
          ('admin', 'administration', 'admin.md'), ('platform', 'the platform', 'platform.md')]
-WAYS = [('rdp', 'RDP'), ('vnc', 'VNC'), ('ssh', 'SSH')]
+WAYS = [('rdp', 'RDP'), ('vnc', 'VNC'), ('ssh', 'SSH'), ('kvm', 'KVM'), ('sol', 'SOL')]
 ITSELF = [('away', 'Away')]
 WHERE = WAYS + ITSELF
 STATUS = ['built', 'partial', 'v1', 'later', 'no', '—']
@@ -127,7 +127,7 @@ LAYERS = [('browser', 'In the browser', "What a person's browser runs."),
 # the layers whose components are Away's own: only they carry a capability
 OWN = ['browser', 'parts', 'code', 'making']
 COMPONENT_KINDS = ['web', 'service', 'relay', 'library', 'contract', 'database', 'files', 'store', 'proxy', 'identity',
-                   'machine', 'directory', 'authority', 'logs', 'monitoring', 'chart', 'pipeline', 'tests', 'registry', 'docs']
+                   'machine', 'client', 'directory', 'authority', 'logs', 'monitoring', 'chart', 'pipeline', 'tests', 'registry', 'docs']
 # the kinds of component that are code in this repository: one that is there names where
 CODE_KINDS = ['web', 'service', 'relay', 'library', 'contract', 'chart', 'pipeline', 'tests', 'docs']
 RELEASES = ['built', 'v1', 'later']

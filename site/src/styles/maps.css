@@ -387,9 +387,10 @@
 }
 
 /* while a tile shows a capability as a whole, each kind of connection it stands for as a
- * dot in its own colour (RDP · VNC · SSH) */
+ * dot in its own colour, in the order of the model's session columns */
 .capmap-dots {
   display: none;
+  flex-shrink: 0;
   gap: 3px;
 }
 

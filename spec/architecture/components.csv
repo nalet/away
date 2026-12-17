@@ -1,21 +1,24 @@
 key,component,layer,kind,release,code,runs,keeps,note
 web,the web app: Away's pages around the sessions,browser,web,v1,web/,served by the server,"in the browser's own storage, which sessions this browser has open",Built from the design system's components; the frame is Away's own until the design system has it
-session-view,"the session view: the picture, the keys and the pointer, the shell's screen",browser,web,built,web/src/session/,part of the web app,,"Drawn on a canvas, apart from the pages"
-server,"the server: the pages, the requests, people's sign-ins, the rules, the records",parts,service,built,crates/away-server/,"run by the chart, as server",nothing itself; what it holds is in the database,The only part that reaches the database and the sign-in service; it reaches no machine
-gateway,"the gateway: the sessions, each with one connection to the browser and one to the machine",parts,service,built,crates/away-gateway/,"run by the chart, as gateway","in memory and for as long as a session lasts, its picture, a shell's last bytes and what signed it in",The only part that reaches machines; the first release runs one
-issuer,the issuer: makes the sign-ins on machines,parts,service,built,crates/away-issuer/,"run by the chart, as issuer",nothing itself; its authority's keys and the kept accounts are the cluster's,It checks a person's sign-in itself before it signs anything; the status page calls it signing in on machines
+session-view,"the session view: pictures, keys, pointer and terminal",browser,web,built,web/src/session/,part of the web app,,"Drawn on a canvas, apart from the pages"
+server,"the server: the pages, the requests, people's sign-ins, the rules, the records",parts,service,built,crates/away-server/,"run by the chart, as server",nothing itself; what it holds is in the database,Only the server reaches the database. Its farm lookup uses the restricted connection in ADR-0018
+gateway,"the gateway: holds each session and routes its picture, text and input to the right participant",parts,service,built,crates/away-gateway/,"run by the chart, as gateway","in memory and for as long as a session lasts, its picture, a shell's last bytes and what signed it in",Only the gateway opens interactive sessions on machines and controllers. The first release runs one gateway
+issuer,the issuer: makes the sign-ins on machines,parts,service,built,crates/away-issuer/,"run by the chart, as issuer","the keys that open kept accounts, mounted from the cluster",It checks a person's sign-in itself before it signs anything; the status page calls it signing in on machines
 rdp,the RDP code,code,library,v1,crates/away-rdp/,in the gateway,,"For a Windows desktop and its programs, and for desktops of other systems that speak RDP"
 windows-sign-in,"the Windows sign-in: Kerberos, the sign-in before the desktop, the smart card in memory",code,library,v1,crates/away-winauth/,in the gateway,,
 smb,"the SMB code: asks a Windows machine, over SMB and RPC, which sessions are open on it and what runs in them",code,library,built,crates/away-smb/,in the server,,"For the machines of a farm alone, as the account that reads the farms' feeds; it starts and changes nothing"
 vnc,the VNC code,code,library,v1,crates/away-vnc/,in the gateway,,
 ssh,the SSH code,code,library,v1,crates/away-ssh/,in the gateway,,
-shell-screen,the shell's screen: turns what a shell writes into what it shows,code,library,v1,crates/away-term/,"in the browser, as WebAssembly",,"What is elsewhere called a terminal emulator; later it runs in the gateway too, to hold a shell while the browser is closed"
+shell-screen,the shell's screen: turns what a shell writes into what it shows,code,library,v1,crates/away-term/,"in the browser and, for MCP text views, in the gateway",,Both readers interpret the same terminal output. A later release may also keep a shell after its last participant leaves
 picture,"the picture: a desktop as the gateway keeps it, and the rectangles it sends",code,library,v1,crates/away-picture/,in the gateway,,
 wire,the session's messages between the browser and the gateway,code,contract,built,crates/away-wire/,in the gateway and in the browser,,"Written once for each side, and both are tried against the same examples"
+kvm,the KVM adapters,code,library,v1,crates/away-kvm/,in the gateway,,"Translate video, keys and pointer events for each supported controller and firmware"
+sol,the Serial over LAN code,code,library,v1,crates/away-sol/,in the gateway,,Carries serial input and output over IPMI for the selected machine
+mcp,the MCP tools,code,contract,v1,crates/away-server/src/mcp/,in the server,,Serve a bounded view of an authorised session and accept input from its current writer
 database,the database,rests,database,v1,,"run by the chart, or brought by the operator","the sign-ins, each person's settings, favourites and last used, the machines' identities, the sessions as they run, the records",PostgreSQL
 files,"the files: the machines, the groups, the rules and the settings",rests,files,v1,,"mounted into the server, from a ConfigMap",what is in force,Written by the operator and kept where they keep their configuration
 cluster-secrets,the cluster's secrets,rests,store,v1,,,"the kept accounts, the issuer's authority keys, each part's own keys",Each part has its own mounted; the issuer alone reads the kept accounts
-way-in,"the way in: the cluster's router or ingress, as it is there",rests,proxy,v1,,,,It passes the pages on to the server and a session's connection on to the gateway
+way-in,"the way in: the cluster's router or ingress, as it is there",rests,proxy,v1,,,,It routes pages and authorised MCP requests to the server and browser session traffic to the gateway
 sign-in-service,the sign-in service: the organisation's identity provider,outside,identity,v1,,,the people and their groups,Any provider that speaks OpenID Connect
 machines,the machines,outside,machine,v1,,,,"Reached the way each already offers: RDP, VNC or SSH; nothing of Away's runs on them"
 farm-feed,a farm's feed: where a farm of Windows machines says what it publishes,outside,machine,v1,,,the desktops and the programs the farm publishes,"Only where the files name a farm: the farm's own web access, which the server asks and opens nothing on"
@@ -23,11 +26,13 @@ domain,the Windows domain: its domain controllers,outside,directory,v1,,,the acc
 authority,the organisation's authority: its own certificate authority,outside,authority,v1,,,,Where the configuration says that the organisation's own authority issues the Windows sign-ins
 log-system,the log system: the one that is there,outside,logs,v1,,,,It collects the lines every part puts out
 monitoring,the monitoring: the one that is there,outside,monitoring,v1,,,,It reads every part's measures
+controller,the management controller,outside,machine,v1,,,,"Provides KVM, serial or both independently of the operating system"
+mcp-client,the MCP client,outside,client,v1,,,,"An assistant acting for a person, within the rights that person grants"
 chart,the chart that installs Away,making,chart,built,chart/,,,No kinds of its own and no rights beyond its namespace
 pipelines,"the pipelines: build, test, sign, list, publish",making,pipeline,built,.github/workflows/,on GitHub,,
 site-pipeline,the pipeline that checks the model and publishes the site,making,pipeline,built,.github/workflows/site.yml,on GitHub,,
-test-program,"the test program: tries a machine with Away's own protocol code, with no browser",making,tests,built,crates/away-try/,"by hand, and by the pipeline: against a stand-in and the test servers",,What the two proofs are shown with; it is not in the image
-test-servers,"the servers the tests run against: a shell, a desktop over VNC, a desktop over RDP",making,tests,v1,tests/machines/,started by the pipeline,,"A desktop over RDP on Linux and a sign-in service are there; a Windows machine in a domain needs a place of its own"
+test-program,"the test program: tries a machine with Away's own protocol code, with no browser",making,tests,built,crates/away-try/,"by hand, and by the pipeline: against a stand-in and the test servers",,The proofs run outside the service image
+test-servers,"the servers the tests run against: a shell, a desktop over VNC, a desktop over RDP",making,tests,v1,tests/machines/,started by the pipeline,,A desktop over RDP on Linux and a sign-in service are there; a Windows machine in a domain needs a place of its own
 registry,the registry the project publishes to,making,registry,built,,,"the image and the chart, their signatures, the records of their builds, the lists of their contents",
 docs,"the documentation, the specification and the site",making,docs,built,docs/ ; spec/ ; site/,the site is built and published by its pipeline,,
 relay,a relay placed in a network Away is not in,parts,relay,later,,,,For machines the gateway can't reach itself

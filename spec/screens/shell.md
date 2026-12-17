@@ -199,8 +199,8 @@ that a shell has.
 | 8.1 A shell, on a computer | [Open a shell on a machine](../capabilities/session.md#opening-a-machine), [Give the machine the whole window while a session is open](../capabilities/app.md#the-frame) |
 | 8.2 The bar of a shell | [Reach a session's own controls without leaving it: keys, clipboard, files, size, ending it](../capabilities/app.md#the-frame), [Keep several machines open at once and move between them](../capabilities/session.md#opening-a-machine) |
 | 8.3 The text panel | [Set the shell's text size, its font and its colours](../capabilities/session.md#the-shell) |
-| 8.4 A shell scrolled back, with the find field open | [Scroll back through what the shell showed, and search it](../capabilities/session.md#the-shell) |
-| 8.5 Selected text, and the clipboard's menu | [Select the shell's text with the mouse or the keys, and copy it](../capabilities/session.md#the-shell), [Copy text on one side and paste it on the other](../capabilities/session.md#clipboard-files-and-printing) |
+| 8.4 A shell scrolled back, with the find field open | [Scroll back through the text of a shell or serial console and search it](../capabilities/session.md#the-shell) |
+| 8.5 Selected text, and the clipboard's menu | [Select and copy text from a shell or serial console](../capabilities/session.md#the-shell), [Copy text on one side and paste it on the other](../capabilities/session.md#clipboard-files-and-printing) |
 | 8.6 Pasting several lines asks first | [Copy text on one side and paste it on the other](../capabilities/session.md#clipboard-files-and-printing) |
 | 8.7 A program that takes the whole shell | [Run the programs that take the whole shell: editors, monitors, with colours and the mouse](../capabilities/session.md#the-shell) |
 | 8.8 A shell that ended | [See why a session ended, and open it again from there](../capabilities/session.md#opening-a-machine) |

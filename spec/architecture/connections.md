@@ -9,6 +9,13 @@ What each kind of connection means is on the
 [front page](./README.md#the-state-of-the-model). A connection comes with the
 first release unless its note begins with *There* or *Later*.
 
+The [physical console](./decisions/0019-the-physical-console.md) proposal
+adds two paths from the gateway to a configured controller. Each opens only
+when its channel is requested and allowed. In the [MCP proposal](./decisions/0020-sessions-over-mcp.md),
+a client calls `/mcp` through Away's usual address. The server passes each
+authorised request to the gateway internally. The client receives neither a
+connection to the controller nor credentials for the machine.
+
 <!-- generated: connections -->
 ## In the browser
 
@@ -55,6 +62,13 @@ first release unless its note begins with *There* or *Later*.
 | `gateway` | puts out | `log-system` | lines on its output | — |
 | `issuer` | puts out | `log-system` | lines on its output | A line of its own for every sign-in it makes. |
 | `gateway` | opens | `relay` | — | Later. The relay connects out to the gateway and machines are opened through it. |
+| `gateway` | uses | `kvm` | — | — |
+| `gateway` | uses | `sol` | — | — |
+| `gateway` | opens | `controller` | KVM | Only the configured controller, verified identity and protected transport of a supported adapter. |
+| `gateway` | opens | `controller` | IPMI Serial over LAN | An authenticated and encrypted session to the named controller only. |
+| `server` | uses | `mcp` | — | — |
+| `server` | calls | `gateway` | internal session operations | Attach, observe, send input and release the attachment within the grant. |
+| `gateway` | uses | `shell-screen` | — | A bounded terminal view for an authorised MCP reader. |
 
 ## Away's own protocol code
 
@@ -69,6 +83,7 @@ first release unless its note begins with *There* or *Later*.
 |---|---|---|---|---|
 | `way-in` | passes on | `server` | / | — |
 | `way-in` | passes on | `gateway` | /session | The chart sets the way in's time limits for connections that stay open. |
+| `way-in` | passes on | `server` | /mcp | Only when the operator enables MCP. |
 
 ## Outside Away
 
@@ -78,6 +93,8 @@ first release unless its note begins with *There* or *Later*.
 | `monitoring` | measures | `server` | /metrics | — |
 | `monitoring` | measures | `gateway` | /metrics | — |
 | `monitoring` | measures | `issuer` | /metrics | — |
+| `mcp-client` | signs in | `sign-in-service` | OAuth | The person authorises a token for the MCP endpoint. |
+| `mcp-client` | calls | `server` | /mcp | An access token for this server and a grant from the person constrain each call. |
 
 ## Making and shipping it
 
@@ -89,4 +106,6 @@ first release unless its note begins with *There* or *Later*.
 | `site-pipeline` | publishes | `docs` | the site | There. |
 | `test-program` | uses | `rdp` | — | — |
 | `test-program` | uses | `smb` | — | There. |
+| `test-program` | uses | `kvm` | — | Only in the controller proof. |
+| `test-program` | uses | `sol` | — | Only in the controller proof. |
 <!-- end: connections -->

@@ -10,6 +10,60 @@ capability, and this part when each is built and what shows that it is done.
 > the decisions it rests on are accepted. The table of packages says how far
 > each is.
 
+## Physical console and MCP
+
+**Proposed sequence for review.** The first question is whether Away can
+carry the physical screen and serial text together on both controller
+families. Start with [the controller proof](#17-prove-the-two-console-channels).
+A working web sign-in or a list of supported protocols does not settle it.
+The second question is whether an assistant can work in that same session
+without taking control away from the person who opened it.
+
+| Package | Work and handoff |
+|---|---|
+| [17 · Prove the transports](#17-prove-the-two-console-channels) | Extend the test program with two independent checks. Record the working controller, firmware, video encoding, input mapping, port, line speed and slot limits. Save synthetic examples for repeatable tests. |
+| [18 · Stream the screen](#18-the-physical-screen) | Add the controller entry, rules and issuer lookup. Feed video through the gateway's picture code to the existing canvas. Translate input back to the physical display, including after a mode change. |
+| [19 · Add serial](#19-serial-and-the-split-view) | Feed a separate byte stream to the terminal from package 8. Join the channels under one session with independent recovery and a single input destination. Deliver [the computer and phone views](../screens/console.md#182-one-keyboard-two-views). |
+| [20 · Share a view](#20-mcp-access-to-a-running-session) | Add the optional MCP endpoint, client and user checks, expiring grants, records and the [sharing controls](../screens/console.md#185-letting-a-client-join). Implement bounded observation and disconnect for existing sessions. |
+| [21 · Send input](#21-mcp-input-and-human-takeover) | Add authorised opening, Write and explicit handover. Feed client actions through the same writer as human input. Test both [a graphical takeover](../screens/console.md#186-taking-back-control) and [a serial write](../screens/console.md#188-letting-a-client-type-on-serial). |
+| [22 · Verify the release](#22-verify-the-complete-release) | Repeat the original release checks and run the combined tests below. Publish the supported combinations and the limits found in testing. |
+
+### What to prove together
+
+1. **Use the console alone.** Start with a machine that offers only
+   KVM, then one with only Serial, then both. Keep a test pattern on
+   screen and send numbered lines on the serial port. Change resolution,
+   interrupt each connection separately and occupy the only serial slot.
+   Compare the resulting picture and text with the originals. Reconnection
+   must leave input stopped until the person selects a working channel.
+2. **Exercise Read and Write.** For every row of the [tool contract](../architecture/decisions/0020-sessions-over-mcp.md#tools),
+   compare the assistant's view with the permitted part of the browser.
+   Try each input first with Read, then with Write before and after
+   handover. Only the last may reach the machine. Run the same test with
+   the other channel unshared, an expired grant and another person's session.
+3. **Interrupt a write.** On a test prompt, let the assistant type
+   `pwd`. Lose the reply, retry the same request and take control back
+   before Return. Exactly three characters should be present. Verify that
+   the person can finish the line and that a late Return is refused.
+   Repeat with a drag and a held modifier on a test desktop.
+4. **Stop sharing.** Verify that a pause hides intervening output, a
+   resumed view starts afresh and revocation closes all client handles.
+   Check the records for identities and outcomes and search them for
+   private text placed in the fixture. No fixture text should be present.
+
+The console and MCP can each be disabled. To roll back, stop new grants
+and connections, withdraw existing grants, release the controller channels
+and return to the previous chart and compatible configuration. Check that
+ordinary sessions still open with the original rules. A disabled feature
+leaves no route to its controller or client tools.
+
+Package 16 keeps its original number and release tests. Package 22 applies
+them to the expanded scope. The six new packages and the quality targets
+for [the console](../goals/README.md#reach-a-machine-before-its-operating-system-starts)
+and [the assistant](../goals/README.md#let-an-assistant-work-in-a-session)
+are proposals. There is no task to change a live machine's firmware, power
+state or serial settings.
+
 ## How a package runs
 
 1. **It begins** when the packages it comes after have met their gates, the
@@ -53,6 +107,12 @@ flowchart TD
   p14["14 By touch"]
   p15["15 Status, and the check of the setup"]
   p16["16 Ready to release"]
+  p17(["17 Prove the two console channels"])
+  p18["18 The physical screen"]
+  p19["19 Serial and the split view"]
+  p20["20 MCP access to a running session"]
+  p21["21 MCP input and human takeover"]
+  p22(["22 Verify the complete release"])
   p01 --> p02
   p02 --> p03
   p01 --> p04
@@ -74,6 +134,20 @@ flowchart TD
   p13 --> p16
   p14 --> p16
   p15 --> p16
+  p05 --> p17
+  p06 --> p18
+  p17 --> p18
+  p08 --> p19
+  p14 --> p19
+  p18 --> p19
+  p07 --> p20
+  p09 --> p20
+  p11 --> p20
+  p19 --> p20
+  p20 --> p21
+  p10 --> p22
+  p16 --> p22
+  p21 --> p22
 ```
 <!-- end: order -->
 
@@ -116,8 +190,14 @@ Package 2 met its gate, and the owner said that the RDP code stays Away's own
 | 14 | [By touch](#14-by-touch) | build | agreed | 6, 8 | [ADR‑0011](../architecture/decisions/0011-the-web-app.md) | 4 capabilities |
 | 15 | [Status, and the check of the setup](#15-status-and-the-check-of-the-setup) | build | agreed | 12 | [ADR‑0012](../architecture/decisions/0012-one-chart-no-special-rights.md) | 2 capabilities |
 | 16 | [Ready to release](#16-ready-to-release) | build | agreed | 7, 13, 14, 15 | [ADR‑0013](../architecture/decisions/0013-built-tested-signed-by-the-pipelines.md) | 1 capability |
+| 17 | [Prove the two console channels](#17-prove-the-two-console-channels) | proof | proposed | 5 | [ADR‑0019](../architecture/decisions/0019-the-physical-console.md), [ADR‑0017](../architecture/decisions/0017-away-keeps-the-secrets-of-machines-sealed.md) | — |
+| 18 | [The physical screen](#18-the-physical-screen) | build | proposed | 6, 17 | [ADR‑0019](../architecture/decisions/0019-the-physical-console.md), [ADR‑0004](../architecture/decisions/0004-the-session-and-its-picture.md), [ADR‑0017](../architecture/decisions/0017-away-keeps-the-secrets-of-machines-sealed.md), [ADR‑0011](../architecture/decisions/0011-the-web-app.md) | 20 capabilities |
+| 19 | [Serial and the split view](#19-serial-and-the-split-view) | build | proposed | 8, 14, 18 | [ADR‑0019](../architecture/decisions/0019-the-physical-console.md), [ADR‑0005](../architecture/decisions/0005-the-shells-screen-in-the-browser.md), [ADR‑0011](../architecture/decisions/0011-the-web-app.md) | 16 capabilities |
+| 20 | [MCP access to a running session](#20-mcp-access-to-a-running-session) | build | proposed | 7, 9, 11, 19 | [ADR‑0020](../architecture/decisions/0020-sessions-over-mcp.md), [ADR‑0006](../architecture/decisions/0006-the-sign-in-is-held-by-the-server.md), [ADR‑0011](../architecture/decisions/0011-the-web-app.md) | 11 capabilities |
+| 21 | [MCP input and human takeover](#21-mcp-input-and-human-takeover) | build | proposed | 20 | [ADR‑0020](../architecture/decisions/0020-sessions-over-mcp.md), [ADR‑0019](../architecture/decisions/0019-the-physical-console.md), [ADR‑0004](../architecture/decisions/0004-the-session-and-its-picture.md) | 6 capabilities |
+| 22 | [Verify the complete release](#22-verify-the-complete-release) | proof | proposed | 10, 16, 21 | [ADR‑0013](../architecture/decisions/0013-built-tested-signed-by-the-pipelines.md), [ADR‑0019](../architecture/decisions/0019-the-physical-console.md), [ADR‑0020](../architecture/decisions/0020-sessions-over-mcp.md) | — |
 
-16 packages: 2 proofs and 14 builds. Together the builds deliver 122 of the 122 capabilities of the first release.
+22 packages: 4 proofs and 18 builds. Together the builds deliver 147 of the 147 capabilities of the first release.
 <!-- end: packages -->
 
 ## What the build needs first
@@ -133,7 +213,9 @@ needs them.
 | A Windows machine of each version on the list | package 2 |
 | A domain that exists for testing, with a Windows machine and a file share in it | packages 3 and 12, and the Windows suite of every release |
 | A certificate authority in that domain | package 13 |
-| A phone and a tablet | package 14 |
+| A phone and a tablet | packages 14, 18, 19 and 22 |
+| Two controller families on a test network, an identity and a console account for each, and serial output on a known port | packages 17–19 and 22 |
+| A test client, two users with different rights and a service issuing tokens for Away's MCP endpoint | packages 20–22 |
 | Somebody outside to review the code that reads what a machine sends | package 16 |
 
 ## What each package delivers
@@ -205,7 +287,7 @@ A build, after package 2 and package 5. It rests on [ADR‑0001](../architecture
 | [Clipboard, files and printing](../capabilities/session.md#clipboard-files-and-printing) | Copy text on one side and paste it on the other (RDP); Copy and paste a picture, or text with its formatting; Copy files on one side and paste them on the other; Drop a file onto a session to send it to the machine |
 | [Signing in](../capabilities/app.md#signing-in) | Type a name and a password when the machine asks for them (RDP); Be signed in with a name and password or a key that Away keeps for the machine (RDP); Check that a machine is the one it claims to be, and refuse one that changed (RDP) |
 | [The frame](../capabilities/app.md#the-frame) | Reach a session's own controls without leaving it: keys, clipboard, files, size, ending it; Give the machine the whole window while a session is open |
-| [Finding a machine](../capabilities/app.md#finding-a-machine) | Choose how to open a machine that offers more than one way: its desktop, its programs, its shell |
+| [Finding a machine](../capabilities/app.md#finding-a-machine) | Choose a desktop, a program, a shell or the physical console on a machine |
 | [One's own settings](../capabilities/app.md#ones-own-settings) | Set how one's sessions open: their size, the picture, the keyboard layout |
 | [The register of machines](../capabilities/admin.md#the-register-of-machines) | Say for a machine how people are signed in: as themselves, with a kept secret, or by typing; Set how a machine is reached: its port, its screen, what may pass; Keep a name and password or a key for a machine, never shown again; Say how a machine proves who it is, and accept a changed identity on purpose; Test a machine: is it reached, does signing in work, and if not, which step fails |
 | [Who reaches what](../capabilities/admin.md#who-reaches-what) | Allow or forbid the clipboard, in each direction |
@@ -235,7 +317,7 @@ A build, after package 6. It rests on [ADR‑0001](../architecture/decisions/000
 | [The picture](../capabilities/session.md#the-picture) | Fit the machine's screen to the window, and follow when its size changes (SSH); Fill the whole screen with a session (SSH); Show a sharp picture on a high-density screen (SSH) |
 | [Keyboard and pointer](../capabilities/session.md#keyboard-and-pointer) | Type with one's own keyboard layout, whatever the machine's is (SSH); Send the key combinations a browser or a device keeps for itself, from a menu (SSH); Give every key to the machine while a session fills the screen (SSH); Use every mouse button and the wheel, in both directions (SSH); Scroll with a trackpad as smoothly, as fast and in the direction one is used to (SSH); Type in a language whose characters are composed of several keys |
 | [Clipboard, files and printing](../capabilities/session.md#clipboard-files-and-printing) | Copy text on one side and paste it on the other (SSH) |
-| [The shell](../capabilities/session.md#the-shell) | Run the programs that take the whole shell: editors, monitors, with colours and the mouse; Scroll back through what the shell showed, and search it; Select the shell's text with the mouse or the keys, and copy it; Set the shell's text size, its font and its colours |
+| [The shell](../capabilities/session.md#the-shell) | Run the programs that take the whole shell: editors, monitors, with colours and the mouse; Scroll back through the text of a shell or serial console and search it (SSH); Select and copy text from a shell or serial console (SSH); Set the shell's text size, its font and its colours |
 | [Signing in](../capabilities/app.md#signing-in) | Type a name and a password when the machine asks for them (SSH); Be signed in with a name and password or a key that Away keeps for the machine (SSH); Check that a machine is the one it claims to be, and refuse one that changed (SSH) |
 
 ### 9 Sessions as they run
@@ -310,7 +392,7 @@ A build, after package 6 and package 8. It rests on [ADR‑0011](../architecture
 
 | Area | What it delivers |
 |---|---|
-| [On a phone or a tablet](../capabilities/session.md#on-a-phone-or-a-tablet) | Work by touch: tap to click, hold for the other button, two fingers to scroll; Zoom into the picture with two fingers and move around it; Move the pointer as on a trackpad, for small targets; Use the keys a phone's keyboard lacks: Ctrl, Alt, Esc, Tab, the arrows, the function keys |
+| [On a phone or a tablet](../capabilities/session.md#on-a-phone-or-a-tablet) | Work by touch: tap to click, hold for the other button, two fingers to scroll (RDP, VNC, SSH); Zoom into the picture with two fingers and move around it (RDP, VNC, SSH); Move the pointer as on a trackpad, for small targets (RDP, VNC); Use the keys a phone's keyboard lacks: Ctrl, Alt, Esc, Tab, the arrows, the function keys (RDP, VNC, SSH) |
 
 ### 15 Status, and the check of the setup
 
@@ -332,4 +414,70 @@ A build, after package 7 and package 13 and package 14 and package 15. It rests 
 | Area | What it delivers |
 |---|---|
 | [Checking it](../capabilities/platform.md#checking-it) | Run its tests on one's own machine, against a real server of each protocol |
+
+### 17 Prove the two console channels
+
+A proof, after package 5. It rests on [ADR‑0019](../architecture/decisions/0019-the-physical-console.md), [ADR‑0017](../architecture/decisions/0017-away-keeps-the-secrets-of-machines-sealed.md). Use a test machine with an existing signal and a serial echo fixture. A controller reporting support alone does not pass.
+
+**Its gate.** For each of two controller families, record the model, firmware, supported transport and identity check. Match a test pattern to the KVM picture and move its pointer. Echo a known line over encrypted SOL independently. Confirm which serial port receives firmware and operating system output. Observe simultaneous use and the busy response without taking a slot from another user. Mark any unproven combination unsupported.
+
+### 18 The physical screen
+
+A build, after package 6 and package 17. It rests on [ADR‑0019](../architecture/decisions/0019-the-physical-console.md), [ADR‑0004](../architecture/decisions/0004-the-session-and-its-picture.md), [ADR‑0017](../architecture/decisions/0017-away-keeps-the-secrets-of-machines-sealed.md), [ADR‑0011](../architecture/decisions/0011-the-web-app.md). Add the controller entry, channel rules, restricted network destinations and adapter before connecting the existing viewer.
+
+**Its gate.** On both supported test controllers, an authorised person opens the screen with a kept account. A desktop-only user and a changed identity are refused. Show a known image at two resolutions, land clicks on marked points after scaling and deliver each test chord once. Drop the signal, show its absence and repaint on return. Closing releases the slot. The browser and logs contain no controller secrets.
+
+| Area | What it delivers |
+|---|---|
+| [Opening a machine](../capabilities/session.md#opening-a-machine) | Keep several machines open at once and move between them (KVM); Open a session in a browser tab or window of its own (KVM); See how far a connection has come, and which step failed and why (KVM); Come back to a session by itself after the connection dropped (KVM); See why a session ended, and open it again from there (KVM) |
+| [The picture](../capabilities/session.md#the-picture) | Fit the machine's screen to the window, and follow when its size changes (KVM); Fill the whole screen with a session (KVM) |
+| [Keyboard and pointer](../capabilities/session.md#keyboard-and-pointer) | Send the key combinations a browser or a device keeps for itself, from a menu (KVM); Give every key to the machine while a session fills the screen (KVM); Use every mouse button and the wheel, in both directions (KVM) |
+| [The physical console](../capabilities/session.md#the-physical-console) | Open the physical screen and work the keyboard and pointer during startup; Follow a change of screen size or a loss and return of the video signal |
+| [On a phone or a tablet](../capabilities/session.md#on-a-phone-or-a-tablet) | Work by touch: tap to click, hold for the other button, two fingers to scroll (KVM); Zoom into the picture with two fingers and move around it (KVM); Move the pointer as on a trackpad, for small targets (KVM); Use the keys a phone's keyboard lacks: Ctrl, Alt, Esc, Tab, the arrows, the function keys (KVM) |
+| [Signing in](../capabilities/app.md#signing-in) | Be signed in with a name and password or a key that Away keeps for the machine (KVM); Check that a machine is the one it claims to be, and refuse one that changed (KVM) |
+| [The register of machines](../capabilities/admin.md#the-register-of-machines) | Link a controller to a machine and name its allowed channels, identity and kept account |
+| [Who reaches what](../capabilities/admin.md#who-reaches-what) | Set viewing and input rights for each console channel independently of desktop access |
+
+### 19 Serial and the split view
+
+A build, after package 8 and package 14 and package 18. It rests on [ADR‑0019](../architecture/decisions/0019-the-physical-console.md), [ADR‑0005](../architecture/decisions/0005-the-shells-screen-in-the-browser.md), [ADR‑0011](../architecture/decisions/0011-the-web-app.md). Reuse the terminal renderer. Give each channel its own state, retry and end.
+
+**Its gate.** Open serial alone and beside the picture. Verify the transcript, control keys and scrollback against a fixture. Occupy the serial slot and lose each channel in turn. The other stays usable. Change focus with a key held, reconnect with input pending and switch panes on a phone. No input crosses channels or replays. The controller releases both slots after the last attachment closes.
+
+| Area | What it delivers |
+|---|---|
+| [Opening a machine](../capabilities/session.md#opening-a-machine) | Keep several machines open at once and move between them (SOL); Open a session in a browser tab or window of its own (SOL); See how far a connection has come, and which step failed and why (SOL); Come back to a session by itself after the connection dropped (SOL); See why a session ended, and open it again from there (SOL) |
+| [The picture](../capabilities/session.md#the-picture) | Fill the whole screen with a session (SOL) |
+| [The shell](../capabilities/session.md#the-shell) | Scroll back through the text of a shell or serial console and search it (SOL); Select and copy text from a shell or serial console (SOL) |
+| [The physical console](../capabilities/session.md#the-physical-console) | Open the serial console, read its output and send text and control keys; See screen and serial side by side, or switch between them on a phone; Choose which channel receives the keyboard and see that choice before typing; Keep working when one channel is busy, silent or disconnected; Release the connections when the last participant leaves the console |
+| [On a phone or a tablet](../capabilities/session.md#on-a-phone-or-a-tablet) | Use the keys a phone's keyboard lacks: Ctrl, Alt, Esc, Tab, the arrows, the function keys (SOL) |
+| [Signing in](../capabilities/app.md#signing-in) | Be signed in with a name and password or a key that Away keeps for the machine (SOL); Check that a machine is the one it claims to be, and refuse one that changed (SOL) |
+
+### 20 MCP access to a running session
+
+A build, after package 7 and package 9 and package 11 and package 19. It rests on [ADR‑0020](../architecture/decisions/0020-sessions-over-mcp.md), [ADR‑0006](../architecture/decisions/0006-the-sign-in-is-held-by-the-server.md), [ADR‑0011](../architecture/decisions/0011-the-web-app.md). Implement discovery, grants, attachment and observation with records before accepting any client input.
+
+**Its gate.** A client lists only granted choices and joins an existing desktop, program session, shell and each console channel. Compare each picture and text range to the browser. Read alone cannot type, launch a program or open another channel. Show the client and expiry, stop sharing, then refuse stale calls and another person's handle. With MCP disabled, no endpoint is available and ordinary sessions still work.
+
+| Area | What it delivers |
+|---|---|
+| [Sessions over MCP](../capabilities/app.md#sessions-over-mcp) | List the machines, ways in and sessions the client may use; Choose a client, a session or a named machine, a channel and an expiry for Read and Write: grant Read on a running session; Join a session without launching anything or taking its keyboard; Read a current picture of the desktop, published program or physical screen; Read the output of a shell or serial console from a position; See which client is watching or controlling the session and when access ends; Stop sharing with the client while continuing to work; Pause sharing for private input and resume from a fresh view; Release an MCP attachment without ending another participant's connection |
+| [Who reaches what](../capabilities/admin.md#who-reaches-what) | Limit which clients may read, write, join or open sessions on each machine |
+| [What happened](../capabilities/admin.md#what-happened) | Record who granted access, which client acted, on which channel and with what result |
+
+### 21 MCP input and human takeover
+
+A build, after package 20. It rests on [ADR‑0020](../architecture/decisions/0020-sessions-over-mcp.md), [ADR‑0019](../architecture/decisions/0019-the-physical-console.md), [ADR‑0004](../architecture/decisions/0004-the-session-and-its-picture.md). Exercise the same gateway writer from the browser and the MCP client. Require a named program to launch it.
+
+**Its gate.** Open a permitted target once. With Write and control, type and drag on RDP, RemoteApp, VNC and KVM. Send text and control keys over SSH and SOL. Observe each effect. Repeat a request after a lost reply, resize before a click, take over during queued input and revoke while disconnected. Reject stale actions, release held inputs and prove no duplicate, cross-channel or late input. Disconnecting a client leaves the person's session open.
+
+| Area | What it delivers |
+|---|---|
+| [Sessions over MCP](../capabilities/app.md#sessions-over-mcp) | Choose a client, a session or a named machine, a channel and an expiry for Read and Write: add Write and hand over control; Open an approved session for the person and let them join it in the browser; Send keys, type text, move the pointer, click, drag and scroll; Write text, line endings and control keys to a shell or serial console; Take back control and let the client continue to read; Reject repeated or stale input, including after a lost reply |
+
+### 22 Verify the complete release
+
+A proof, after package 10 and package 16 and package 21. It rests on [ADR‑0013](../architecture/decisions/0013-built-tested-signed-by-the-pipelines.md), [ADR‑0019](../architecture/decisions/0019-the-physical-console.md), [ADR‑0020](../architecture/decisions/0020-sessions-over-mcp.md). Keep the existing release checks and apply them again after the console and both MCP rights are in place.
+
+**Its gate.** Run the release checks from package 16 on the extended build with both features off, then enabled separately and together. Exercise real controller pairs and the automated failure fixtures. Check keyboard-only use, phone switching, the agreed quality targets and clean rollback. Prove that the records identify grants, calls, refusals and takeover without carrying secrets, screen contents or input.
 <!-- end: by-package -->

@@ -5,10 +5,10 @@ what it says in each state, on a computer and on a phone. They are the third
 part of the specification, after [what Away is for](../goals/README.md) and
 [what it does](../capabilities/README.md).
 
-> **Drawings, and no screenshots.** The screens are built from these drawings,
-> which the owner agreed to on 14 November 2026. Until a screen exists, its
-> figure says what it will be. Where building shows a drawing wrong, the
-> drawing is changed first, and so is the capability behind it.
+> **Drawings, and no screenshots.** The owner agreed to the original
+> drawings on 14 November 2026. [Chapter 18](./console.md) is a proposal.
+> Each figure describes the intended behaviour. When the design changes,
+> the drawing and its capability change together.
 
 ## 1.1 Scope
 
@@ -73,6 +73,7 @@ A chapter specifies one screen, or a few that belong together:
 | 15 | [Administration: status](./admin-status.md) | whether Away's parts are well, and the check of the setup |
 | 16 | [When something goes wrong](./errors.md) | what a page says when it can't do its job |
 | 17 | [Words](./words.md) | the words Away uses for its own things |
+| 18 | [Physical console and MCP](./console.md) | screen and serial together, client access, input and taking back control |
 
 ## 1.5 The figures, and what they draw
 
@@ -98,9 +99,10 @@ release holds for a person or an administrator and no figure shows.
 | 14 | [Administration: sessions and records](./admin-records.md) | 4 | 7 |
 | 15 | [Administration: status](./admin-status.md) | 2 | 8 |
 | 16 | [When something goes wrong](./errors.md) | 6 | 8 |
-|  | all | 84 | 85 |
+| 18 | [Physical console and MCP](./console.md) | 8 | 20 |
+|  | all | 92 | 102 |
 
-The first release holds 71 capabilities for a person or an administrator. A figure shows 61 of them.
+The first release holds 81 capabilities for a person or an administrator. A figure shows 71 of them.
 <!-- end: figures -->
 
 A capability with nothing to see is in no figure: typing in one's own keyboard

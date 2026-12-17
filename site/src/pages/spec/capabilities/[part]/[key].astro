@@ -20,7 +20,7 @@ const built = (cap.carriedBy ?? []).length > 0 || (cap.builtIn ?? []).length > 0
 const headings = [
 	['expected', 'Expected'],
 	...(drawn ? [['drawn', 'Drawn']] : []),
-	...(built ? [['built', 'Built']] : []),
+	...(built ? [['built', 'Implementation']] : []),
 	['area', area.area],
 ].map(([slug, text]) => ({
 	depth: 2,
@@ -32,7 +32,7 @@ const headings = [
 <StarlightPage
 	frontmatter={{
 		title: cap.capability,
-		description: `${cap.capability}: where it stands for a session over RDP, VNC or SSH, or for Away itself, and the expectations that name it.`,
+		description: `${cap.capability}. See where this capability stands, which connections it applies to and the expectations it meets.`,
 		editUrl: `${GITHUB}/edit/${BRANCH}/spec/capabilities/capabilities.csv`,
 	}}
 	headings={headings}

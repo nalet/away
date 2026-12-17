@@ -31,9 +31,8 @@ const count = (n: number, one: string) => `${n} ${n === 1 ? one : one + 's'}`;
 		) : (
 			<>
 				<p>
-					Every screen of the first release, as a drawing. None is a screenshot: the screens are built from these drawings,
-					which the owner agreed to. A drawing leads to its place in its chapter, where its parts are numbered and
-					its rules are written. How to read them: <a href={`${BASE}/spec/screens/`}>the introduction</a>.
+					These drawings show the planned first release, including proposals still under review. Open a drawing for
+					its numbered parts and the rules behind them. The <a href={`${BASE}/spec/screens/`}>introduction</a> explains the marks.
 				</p>
 				<p>
 					{count(m.screens.length, 'figure')} in {count(chapters.length, 'chapter')}.

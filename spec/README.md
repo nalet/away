@@ -4,11 +4,12 @@ The specification says what Away is for and what it has to do, before any of it
 is built. It is written for the people who decide what Away becomes and for the
 people who build it, and every release is checked against it.
 
-> **Agreed on 14 November 2026.** The owner reviewed this specification and
-> agreed to it: the goals, the cut between the first release and later, the
-> screens, a target for every quality, every decision, and the work packages in
-> their order. It stays a model: where building shows a row wrong, the row is
-> changed here first, and what is built follows it.
+> **Proposed on 17 December 2026.** [Chapter 18](./screens/console.md)
+> shows how to work at a physical console and how to give an assistant
+> Read or Read and Write access to a session. [Packages 17–22](./plan/README.md#physical-console-and-mcp)
+> describe the work and how to test it. The owner agreed to the original
+> specification on 14 November. The new drawings, targets, decisions and
+> packages are proposals.
 
 It has five parts:
 
@@ -33,15 +34,15 @@ every product shares. The specification doesn't repeat them.
 <!-- generated: state -->
 |  | Rows | Of them |
 |---|---|---|
-| Goals | 8 | 3 what people want, 4 what that takes, 1 what being open adds |
-| Qualities | 35 | 35 with a target, 35 with a proposal |
-| Expectations | 99 | 20 there, 27 partly, 14 first release, 5 first release in part, 25 later, 8 not planned |
-| Capabilities | 205 | in 19 areas: 47 built, 31 partly built, 44 first release, 69 later, 14 not planned |
-| Figures | 84 | in 15 chapters; they show 61 of the 71 capabilities the first release holds for a person or an administrator |
-| Components | 32 | in 6 layers: 12 there, 19 first release, 1 later |
-| Connections | 50 | of 16 kinds |
-| Decision records | 18 | 1 proposed, 17 accepted |
-| Work packages | 16 | 2 proofs and 14 builds: 10 agreed, 1 begun, 5 done |
+| Goals | 10 | 5 what people want, 4 what that takes, 1 what being open adds |
+| Qualities | 41 | 35 with a target, 41 with a proposal |
+| Expectations | 108 | 20 there, 27 partly, 23 first release, 5 first release in part, 25 later, 8 not planned |
+| Capabilities | 230 | in 21 areas: 47 built, 31 partly built, 69 first release, 69 later, 14 not planned |
+| Figures | 92 | in 16 chapters; they show 71 of the 81 capabilities the first release holds for a person or an administrator |
+| Components | 37 | in 6 layers: 12 there, 24 first release, 1 later |
+| Connections | 62 | of 16 kinds |
+| Decision records | 20 | 3 proposed, 17 accepted |
+| Work packages | 22 | 4 proofs and 18 builds: 6 proposed, 10 agreed, 1 begun, 5 done |
 <!-- end: state -->
 
 A capability counts once, by the soonest it is planned for any kind of
@@ -49,17 +50,18 @@ connection. How the words are meant is in
 [how to read the capabilities](./capabilities/README.md#how-to-read-it) and
 [how to read the expectations](./capabilities/expectations.md#how-to-read-it).
 
-## Before the first release is built
+## Reviewing the proposed additions
 
-The five parts say what the first release is, how it is built and in what
-order, and every decision is accepted. What still stands between them and a
-release:
-
-| Open | What it takes |
+| Question | Where to look |
 |---|---|
-| Two proofs | Whether Away's own code reaches a Windows desktop, and whether it signs an ordinary account in there with a short-lived certificate that a domain accepts. The first release rests on both, so [work packages](./plan/README.md) 2 and 3 prove them with no browser, before anything is built around them. |
-| Machines to test against | The tests run against a real server of each protocol. A build can start some of them by itself: a shell, a desktop over VNC, a desktop over RDP on Linux. Windows machines it cannot, and the sign-in needs a domain that exists for testing. [What the build needs first](./plan/README.md#what-the-build-needs-first) lists them. |
-| The work packages | [Sixteen](./plan/README.md), each ending at a gate. A package begins when the owner names it, and the table there says how far each is. |
+| Can I reach the machine before it starts its operating system? | [The physical console](./capabilities/session.md#the-physical-console) and [the controller proof](./plan/README.md#17-prove-the-two-console-channels) |
+| Which channel receives my keys? | [Screen and serial side by side](./screens/console.md#182-one-keyboard-two-views) and [ADR-0019](./architecture/decisions/0019-the-physical-console.md) |
+| What can an assistant see or do? | [Sessions over MCP](./capabilities/app.md#sessions-over-mcp) and [the tool contract](./architecture/decisions/0020-sessions-over-mcp.md#tools) |
+| How do I keep watching and take over? | [The session controls](./screens/console.md#186-taking-back-control) and [the input tests](./plan/README.md#21-mcp-input-and-human-takeover) |
+
+The [plan](./plan/README.md) names the equipment and tests each package
+needs. Support for a controller and firmware depends on an end-to-end test
+of its video, input and serial connections.
 
 The frame's components, the top bar, the rail and a phone's tab bar, are
 drafts in the design system. Away builds its own from those drafts and offers

@@ -17,3 +17,5 @@ adr,components,capabilities,note
 0016,session-view ; gateway ; picture ; wire ; rdp,show-whole-pictures ; machine-made-pictures ; leave-out-effects ; play-video-smoothly,
 0017,web ; server ; issuer ; gateway ; database ; cluster-secrets ; chart,keep-secret ; use-kept-secret ; protect-secrets ; set-sign-in-way,
 0018,server ; smb ; machines ; farm-feed ; web ; rdp ; chart,keep-while-away ; see-open-sessions,
+0019,controller ; server ; issuer ; gateway ; kvm ; sol ; wire ; session-view ; shell-screen ; picture ; chart,open-kvm ; follow-video ; open-serial ; split-console ; focus-console ; console-busy ; end-console ; register-console ; allow-console ; check-machine-identity ; use-kept-secret,Separate rights and independent connections for screen and serial
+0020,mcp-client ; mcp ; server ; gateway ; session-view ; web ; wire ; shell-screen,mcp-list ; mcp-grant ; mcp-attach ; mcp-open ; mcp-read-picture ; mcp-read-text ; mcp-write-picture ; mcp-write-text ; mcp-presence ; mcp-reclaim ; mcp-pause ; mcp-disconnect ; mcp-stop ; mcp-once ; allow-mcp ; record-mcp,"A client may read a session and, with Write and control, send input"

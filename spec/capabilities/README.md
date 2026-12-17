@@ -7,14 +7,13 @@ is for the chapters that follow the review.
 
 On the site the model is also a [map](https://nalet.github.io/away/spec/capabilities/map/):
 a lane for each part, a cluster for each area, a tile for each capability,
-coloured by where it stands for a session over RDP, VNC or SSH, or for Away
-itself. A tile opens the capability's fact sheet: where it stands, its note, and
-the expectations that name it.
+coloured by connection or by what Away itself offers. A tile opens the
+capability's page with its status, expectations, figures and work packages.
 
-> **A plan, and no product yet.** Nothing is built, so today the model says
-> what is planned: for the first release, for later, or not at all. As Away is
-> built the same cells turn to "partial" and "built".
->
+> **Physical console and MCP are proposed.** The `v1` cells show
+> what the [proposed packages](../plan/README.md#physical-console-and-mcp)
+> would deliver. A capability becomes *built* only after it works.
+
 > **Held against what is expected of it.** What people expect of remote access
 > they run themselves is kept as a list of [expectations](./expectations.md).
 > Each names the capabilities that meet it, so the model says of each whether
@@ -38,15 +37,22 @@ A screen is not a capability; it is where one is offered.
 | system | Away itself, when nobody asks |
 | anyone | anyone at all: someone who checks Away, or wants to change it |
 
-**Where it stands** is said four times over, once for each kind of connection
-and once for Away itself:
+Each column gives the state of a capability for one kind of connection or for Away itself.
 
 | Column | Is |
 |---|---|
 | RDP | a session with a Windows machine: its desktop, or one of its programs |
 | VNC | a session with a desktop that offers VNC: a Mac, a Linux desktop, anything with a screen |
 | SSH | a shell |
+| KVM | the physical keyboard, video and mouse through a management controller |
+| SOL | a serial console through IPMI Serial over LAN |
 | Away | Away itself, around the sessions: what does not depend on the protocol |
+
+An assistant reaches these sessions through the Model Context Protocol
+([MCP](./app.md#sessions-over-mcp)). The tool for reading a picture applies
+to RDP, VNC and KVM. The tool for reading text applies to SSH and SOL.
+Their matching Write actions send input to the same session. Away itself
+handles grants, control and revocation.
 
 A capability about a session stands somewhere for at least one protocol and has
 a dash for Away itself. A capability about Away around the sessions is the
@@ -62,10 +68,10 @@ other way round.
 | — | does not apply: a shell has no picture to sharpen |
 
 **The first release** is the one that can take over a day's work. It opens a
-Windows desktop and its programs, a Mac or a Linux desktop, and a shell; it
-signs a person in on the machine without another password where the machine
-allows it; it lets in the people a rule names, and keeps a record of every
-connection. What makes that more comfortable, or easier to run, comes later.
+Windows desktop and its programs, a Mac or a Linux desktop and a shell.
+It signs people in where the machine allows it, checks the rules and
+records every connection. The proposal adds two optional ways to work,
+through a physical console and with an assistant in a shared session.
 
 Taken as a whole, a capability is **built** when every cell that applies is,
 **partly built** when some are, and otherwise as soon as its soonest cell: in
@@ -115,20 +121,22 @@ has the steps.
 <!-- generated: overview -->
 | Part | Areas | Capabilities | built | partly built | first release | later | not planned |
 |---|---|---|---|---|---|---|---|
-| [in a session](./session.md) | 7 | 67 | 4 | 21 | 17 | 20 | 5 |
-| [around the sessions](./app.md) | 5 | 49 | 16 | 4 | 8 | 17 | 4 |
-| [administration](./admin.md) | 4 | 56 | 12 | 5 | 11 | 25 | 3 |
+| [in a session](./session.md) | 8 | 74 | 4 | 21 | 24 | 20 | 5 |
+| [around the sessions](./app.md) | 6 | 63 | 16 | 4 | 22 | 17 | 4 |
+| [administration](./admin.md) | 4 | 60 | 12 | 5 | 15 | 25 | 3 |
 | [the platform](./platform.md) | 3 | 33 | 15 | 1 | 8 | 7 | 2 |
-| all | 19 | 205 | 47 | 31 | 44 | 69 | 14 |
+| all | 21 | 230 | 47 | 31 | 69 | 69 | 14 |
 
 | For | built | partly built | first release | later | not planned | does not apply |
 |---|---|---|---|---|---|---|
-| a session over RDP | 9 | 9 | 22 | 22 | 5 | 138 |
-| a session over VNC | 10 | 7 | 10 | 11 | 15 | 152 |
-| a session over SSH | 0 | 0 | 27 | 12 | 2 | 164 |
-| Away itself | 44 | 7 | 24 | 44 | 9 | 77 |
+| a session over RDP | 9 | 9 | 24 | 22 | 5 | 161 |
+| a session over VNC | 10 | 7 | 12 | 11 | 15 | 175 |
+| a session over SSH | 0 | 0 | 29 | 12 | 2 | 187 |
+| a session over KVM | 0 | 0 | 24 | 0 | 0 | 206 |
+| a session over SOL | 0 | 0 | 18 | 0 | 0 | 212 |
+| Away itself | 44 | 7 | 38 | 44 | 9 | 88 |
 
-An expectation names 166 of the 205 capabilities; no expectation names the other 39.
+An expectation names 191 of the 230 capabilities; no expectation names the other 39.
 <!-- end: overview -->
 
 ## What is expected of it
@@ -143,12 +151,14 @@ the capabilities that meet it, and says how the states are worked out.
 | [Work on a machine that is somewhere else](./expectations.md#work-on-a-machine-that-is-somewhere-else) | 24 | 3 | 12 | 3 | 0 | 4 | 2 |
 | [Get in without another password](./expectations.md#get-in-without-another-password) | 16 | 3 | 5 | 4 | 1 | 2 | 1 |
 | [Look at a machine together](./expectations.md#look-at-a-machine-together) | 4 | 0 | 0 | 0 | 0 | 3 | 1 |
+| [Reach a machine before its operating system starts](./expectations.md#reach-a-machine-before-its-operating-system-starts) | 4 | 0 | 0 | 4 | 0 | 0 | 0 |
+| [Let an assistant work in a session](./expectations.md#let-an-assistant-work-in-a-session) | 5 | 0 | 0 | 5 | 0 | 0 | 0 |
 | [Know the machines](./expectations.md#know-the-machines) | 13 | 3 | 2 | 1 | 0 | 6 | 1 |
 | [Decide who reaches what](./expectations.md#decide-who-reaches-what) | 13 | 3 | 0 | 4 | 2 | 4 | 0 |
 | [Know what happened](./expectations.md#know-what-happened) | 9 | 1 | 2 | 1 | 1 | 4 | 0 |
 | [Run it oneself](./expectations.md#run-it-oneself) | 16 | 4 | 5 | 1 | 1 | 2 | 3 |
 | [Trust it](./expectations.md#trust-it) | 4 | 3 | 1 | 0 | 0 | 0 | 0 |
-| all | 99 | 20 | 27 | 14 | 5 | 25 | 8 |
+| all | 108 | 20 | 27 | 23 | 5 | 25 | 8 |
 <!-- end: expected -->
 
 ## Pages

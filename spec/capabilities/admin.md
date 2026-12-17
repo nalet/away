@@ -30,16 +30,18 @@ Which machines there are, how each is reached and how people are signed in on it
 | Close a machine for a while, and say why | admin | later | `close-for-upkeep` |
 | Make, copy or hand out fresh desktops as people ask for them | system | no | `make-desktops` |
 | Reach a machine through a helper installed on it | system | no | `install-helper-on-machine` |
+| Link a controller to a machine and name its allowed channels, identity and kept account | operator | v1 | `register-console` |
 
 - *Keep machines, groups and rules as files, applied as they change*: so they can live in a repository and be reviewed like code.
 - *Say for a machine how people are signed in: as themselves, with a kept secret, or by typing*: as themselves or by typing on a Windows machine; with a kept secret on a desktop over VNC alone so far.
-- *Keep a name and password or a key for a machine, never shown again*: a password is typed once on the administration's page and sealed to the issuer (ADR-0017); a name and password or a key for RDP and SSH not yet.
+- *Keep a name and password or a key for a machine, never shown again*: The password store serves VNC today. Controller accounts, RDP accounts and SSH keys are planned.
 - *Change a kept password on the machine by itself from time to time*: Away keeps the secrets it needs and manages no others.
 - *Give a program an icon of its own, which people know it by*: a picture among the files; Away serves it itself.
 - *Read the desktops and programs a farm of Windows machines publishes from the farm itself, as it changes*: the files name the farm's feed; Away asks it as an account of its own.
 - *Say how a machine proves who it is, and accept a changed identity on purpose*: by an authority Away trusts, or by what the machine showed when it was first tested.
 - *Make, copy or hand out fresh desktops as people ask for them*: Away reaches machines that exist.
 - *Reach a machine through a helper installed on it*: a machine is reached the way it already offers.
+- *Link a controller to a machine and name its allowed channels, identity and kept account*: A controller may offer just one channel. It can serve a machine that has no desktop entry.
 
 ## Who reaches what
 
@@ -66,6 +68,11 @@ The rules: which people reach which machines, and what they may do there. For th
 | Ask why before a machine opens, and keep the answer | admin | later | `ask-for-reason` |
 | Say by rule which account a group is on a machine as: their own, or a shared one | admin | later | `set-account-by-rule` |
 | Let an administrator in while the identity provider is down | operator | later | `get-in-without-provider` |
+| Set viewing and input rights for each console channel independently of desktop access | operator | v1 | `allow-console` |
+| Limit which clients may read, write, join or open sessions on each machine | operator | v1 | `allow-mcp` |
+
+- *Set viewing and input rights for each console channel independently of desktop access*: Rules name each channel. Having access to a machine through RDP grants neither.
+- *Limit which clients may read, write, join or open sessions on each machine*: Apply machine and channel rules first. A person can only narrow them when granting access.
 
 ## Sessions as they run
 
@@ -100,8 +107,10 @@ The records of every connection and change, and the recordings of sessions. For 
 | Keep records and recordings for a set time, then remove them | system | — | — | — | later | `keep-for-set-time` |
 | Make a changed or missing record show | system | — | — | — | later | `show-tampering` |
 | See how Away is used over time: by whom, which machines, for how long | admin | — | — | — | later | `see-use-over-time` |
+| Record who granted access, which client acted, on which channel and with what result | system | — | — | — | v1 | `record-mcp` |
 
 - *Send every record on to the organisation's own log system as it is written*: as lines a log collector reads.
 - *Keep a record of every file moved and of what the clipboard carried*: each file that passed, with its name and its size; what the clipboard carried later.
 - *Find a moment in a recording by what was typed or shown*: a shell is recorded as text, a desktop as pictures.
+- *Record who granted access, which client acted, on which channel and with what result*: Record action type and outcome, including refusals and takeover. Omit pictures, typed text, terminal output and secrets.
 <!-- end: areas -->

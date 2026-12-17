@@ -1,0 +1,409 @@
+<!doctype html>
+<!--
+  Chapter 18, physical console and MCP. Make the pictures for console.md with
+  node scripts/render-mockups.mjs ch18. The screen and serial lines stand in
+  for the machine's output. The pages, bars and controls use the same drawing
+  kit as chapters 4, 6, 8 and 10.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>away · 18 physical console and MCP</title>
+<link rel="stylesheet" href="screens.css">
+<script src="icons.js"></script>
+<style>
+  /* The machine's page, as in chapter 4. */
+  .mhead { gap: 12px; }
+  .mhead > svg.i { width: 28px; height: 28px; color: var(--cloud-blue); stroke-width: 1.75; }
+  .mhead .star { width: 34px; display: inline-flex; justify-content: center; color: var(--signal-amber); }
+  .mhead .star svg.i { width: 18px; height: 18px; fill: currentColor; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 48px; align-items: start; }
+  .cols .grp:first-child { margin-top: 0; }
+  .ways { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+  .ways .row { gap: 12px; }
+
+  /* One session and one keyboard, even with both panes open. */
+  .physical .sb-clipboard { display: none; }
+  .panes { position: absolute; inset: 48px 0 0; display: grid; grid-template-columns: minmax(0, 1fr) 480px; }
+  .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .pane + .pane { border-left: 1px solid var(--border-2); }
+  .bar { display: flex; height: 44px; flex: none; align-items: center; gap: 9px; padding: 0 10px 0 16px; background: var(--surface);
+         border-bottom: 1px solid var(--border); color: var(--fg-muted); font: 500 13px/1 var(--ff-mono); }
+  .bar.focused { color: var(--fg); box-shadow: inset 0 -2px 0 var(--cloud-blue); }
+  .focus { margin-left: 16px; display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1 var(--ff-ui); color: var(--cloud-blue); }
+  .focus + .nc-iconbtn { margin-left: auto; }
+  .area { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; }
+  .area .term { padding: 16px; }
+  .busy { padding: 0 48px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .busy .i { color: var(--signal-amber); }
+  .busy .text { max-width: 270px; }
+  .busy .nc-btn { margin-top: 6px; }
+  /* A stand-in for a 4:3 physical display during start-up. */
+  .machine { width: 100%; aspect-ratio: 4 / 3; position: relative; overflow: hidden; display: grid; place-items: center; background: #111927; }
+  .loader { width: 100%; height: 100%; padding: 44px 42px; display: flex; flex-direction: column; color: #dee8fb; font: 500 16px/1.5 var(--ff-mono); }
+  .loader .mast { display: flex; align-items: center; gap: 14px; padding-bottom: 20px; border-bottom: 2px solid #526785; }
+  .loader .mast b { font: 600 24px/1 var(--ff-mono); }
+  .loader .hint { color: #adc0d8; }
+  .loader .choices { margin: 52px 0 22px; }
+  .loader .choices > div { padding: 10px 16px; }
+  .loader .selected { background: #afddf9; color: #111927; }
+  .loader .foot { margin-top: auto; padding-top: 20px; border-top: 2px solid #526785; }
+  .loader .foot span { margin-right: 28px; }
+  .loader .foot b { color: #afddf9; }
+  /* On the phone, the two headings are the switch. */
+  .kcol { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  .kcol > .session { position: relative; inset: auto; flex: 1; min-height: 0; }
+  .which { position: absolute; inset: 48px 0 auto; display: flex; }
+  .which .bar { height: 48px; flex: 1; justify-content: center; padding: 0; }
+  .which .bar.focused { color: var(--cloud-blue); }
+  .phone .term { top: 96px; font-size: 12px; }
+  .phone .xkeys { padding: 6px; }
+  .phone .xkeys span { min-width: 32px; padding: 0 7px; }
+  /* While a client is present, this line stays in view even with the bar closed. */
+  .presence { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 16px;
+              background: var(--bg-2); border-top: 2px solid var(--cloud-blue); }
+  .presence > .i { color: var(--cloud-blue); }
+  .with-client .panes { bottom: 56px; }
+  .bar.delegated { color: var(--fg); box-shadow: inset 0 -2px 0 var(--signal-amber); }
+  .bar.delegated .focus { color: var(--signal-amber); }
+  .presence.writes { border-color: var(--signal-amber); }
+  .presence.writes > .i { color: var(--signal-amber); }
+  .presence .text { color: var(--fg); }
+  .presence .label { padding-left: 4px; }
+  .presence .row { margin-left: auto; }
+  .grant { display: flex; flex-direction: column; gap: 18px; }
+  .grant .option { display: flex; flex-direction: column; gap: 5px; }
+  .grant .option .small { padding-left: 26px; color: var(--fg-muted); }
+  .grant .facts { padding: 14px 16px; background: var(--bg-2); }
+  .grant .facts dd { font: 500 14px/1.4 var(--ff-mono); }
+</style>
+</head>
+<body>
+
+<!-- Figure 18.1 · the two ways in are granted separately -->
+<figure class="shot" id="console-machine-computer">
+  <div class="computer" data-view="machines">
+    <div class="pg">
+      <div class="pghead mhead">
+        <ds-iconbutton variant="ghost" icon="arrow-left" label="machines"></ds-iconbutton>
+        <i data-i="server"></i>
+        <span class="h1" data-co="1" data-co-side="top">build-01</span>
+        <span class="star"><i data-i="star"></i></span>
+        <div class="end"><ds-button icon="link">copy the link</ds-button></div>
+      </div>
+      <div class="cols">
+        <div>
+          <section class="grp">
+            <div class="gh"><ds-chevron size="14"></ds-chevron>shell</div>
+            <div class="row"><ds-button variant="primary" size="lg" icon="square-terminal">open the shell</ds-button></div>
+          </section>
+          <section class="grp">
+            <div class="gh"><ds-chevron size="14"></ds-chevron>physical console</div>
+            <div class="ways">
+              <p class="text" data-co="2">See what build-01 shows as it starts. Anyone at the machine can see what you do on its screen.</p>
+              <div class="row" data-co="3">
+                <ds-button size="lg" icon="monitor">screen <span class="nc-keep-case">(KVM)</span></ds-button>
+                <ds-button size="lg" icon="cable">serial</ds-button>
+                <ds-button size="lg" icon="arrow-left-right">side by side</ds-button>
+              </div>
+            </div>
+          </section>
+        </div>
+        <ds-card title="about this machine">
+          <dl class="facts">
+            <dt>What it is</dt><dd>Linux machine</dd>
+            <dt>Address</dt><dd><ds-code>build-01.corp.example</ds-code></dd>
+            <dt>Groups</dt><dd>engineering</dd>
+            <dt>Shell</dt><dd>as yourself</dd>
+            <dt>Physical console</dt><dd>with a kept account</dd>
+          </dl>
+        </ds-card>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- The machine's boot menu, shared by 18.2 and 18.6. Its colours and wording are its own. -->
+<template id="boot">
+  <div class="loader">
+    <div class="mast"><i data-i="server" class="s32"></i><b>Boot menu</b><span class="end hint">build-01</span></div>
+    <div class="choices">
+      <div class="selected">Linux &nbsp; 6.12.19</div>
+      <div>Linux &nbsp; 6.12.19 &nbsp; (recovery)</div>
+      <div>Linux &nbsp; 6.12.18</div>
+      <div>Linux &nbsp; 6.12.18 &nbsp; (recovery)</div>
+    </div>
+    <div class="hint">The selected entry starts in 8 seconds.</div>
+    <div class="foot"><span><b>↑ ↓</b> Choose</span><span><b>Enter</b> Start</span><span><b>Esc</b> Back</span></div>
+  </div>
+</template>
+
+<!-- Figure 18.2 · the physical display and the serial line at the same instant -->
+<figure class="shot" id="console-computer">
+  <div class="computer" data-bar="none">
+    <div class="session physical" data-sbar="open" data-tabs="desktop:build-01,desktop:fin-app-02">
+      <div class="panes">
+        <section class="pane">
+          <div class="bar"><i data-i="monitor" class="s16"></i>screen (KVM) <span class="row end" data-co="4" data-co-side="top"><ds-iconbutton variant="ghost" size="sm" icon="expand" label="screen only"></ds-iconbutton>
+            <ds-iconbutton variant="ghost" size="sm" icon="unplug" label="leave screen"></ds-iconbutton></span></div>
+          <div class="area"><div class="machine" data-boot data-co="1"></div></div>
+        </section>
+        <section class="pane">
+          <div class="bar focused"><i data-i="cable" class="s16"></i>serial
+            <span class="focus" data-co="3" data-co-side="top"><i data-i="keyboard" class="s18"></i>keyboard here</span>
+            <ds-iconbutton variant="ghost" size="sm" icon="expand" label="serial only"></ds-iconbutton>
+            <ds-iconbutton variant="ghost" size="sm" icon="unplug" label="leave serial"></ds-iconbutton>
+          </div>
+          <div class="area">
+<div class="remote term" data-co="2" data-co-side="right"><span class="w1">System startup</span>
+<span class="d">build-01   •   serial port 1</span>
+
+[ <span class="g">OK</span> ] Processor check
+[ <span class="g">OK</span> ] Memory test
+[ <span class="g">OK</span> ] Storage devices
+[ <span class="g">OK</span> ] Network interfaces
+[ <span class="g">OK</span> ] System clock
+
+Memory installed      32768 MiB
+Memory available      32768 MiB
+Storage               2 devices
+
+<span class="c">Booting from the system disk</span>
+Reading boot entries...
+Found 4 entries.
+
+<span class="w1">Boot menu</span>
+─────────────────────────────────────────────
+<span class="inv">  Linux   6.12.19                         </span>
+  Linux   6.12.19   (recovery)
+  Linux   6.12.18
+  Linux   6.12.18   (recovery)
+─────────────────────────────────────────────
+
+<span class="y">The selected entry starts in 8 seconds.</span>
+
+↑ ↓ Choose    Enter Start    Esc Back
+<span class="cur"></span></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- Figure 18.3 · a busy serial console leaves the picture available -->
+<figure class="shot" id="console-busy-computer">
+  <div class="computer" data-bar="none">
+    <div class="session physical" data-sbar="open" data-tabs="desktop:build-01">
+      <div class="panes">
+        <section class="pane">
+          <div class="bar focused" data-co="1"><i data-i="monitor" class="s16"></i>screen (KVM)
+            <span class="focus"><i data-i="keyboard" class="s18"></i>keyboard here</span>
+            <ds-iconbutton variant="ghost" size="sm" icon="expand" label="screen only"></ds-iconbutton>
+            <ds-iconbutton variant="ghost" size="sm" icon="unplug" label="leave screen"></ds-iconbutton>
+          </div>
+          <div class="area"><div class="machine"><div class="remote desk" data-desk="signin"></div></div></div>
+        </section>
+        <section class="pane">
+          <div class="bar"><i data-i="cable" class="s16"></i>serial</div>
+          <div class="area">
+            <div class="busy">
+              <i data-i="cable" class="s32"></i>
+              <span class="h2" data-co="2" data-co-side="right">serial console in use</span>
+              <p class="text">Someone else is using the serial console on build-01. You can still use the screen.</p>
+              <ds-button icon="refresh-cw" data-co="3" data-co-side="right">try again</ds-button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- Figure 18.4 · the serial console on a phone, with chapter 10's extra keys -->
+<figure class="shot" id="console-phone">
+  <div class="phone" data-bar="none" data-co-parts="kb:3:top">
+    <div class="kcol">
+      <div class="session physical" data-sbar="open" data-tabs="desktop:build-01" data-on="kb">
+        <div class="which" data-co="1">
+          <span class="bar"><i data-i="monitor" class="s16"></i>screen</span>
+          <span class="bar focused"><i data-i="cable" class="s16"></i>serial</span>
+        </div>
+<div class="remote term" data-co="2" data-co-side="right"><span class="w1">build-01</span>  <span class="d">ttyS0</span>
+
+[ <span class="g">OK</span> ] Mounted root file system
+[ <span class="g">OK</span> ] Started device manager
+[ <span class="g">OK</span> ] Loaded kernel modules
+[ <span class="g">OK</span> ] Started system journal
+[ <span class="g">OK</span> ] Mounted /home
+[ <span class="g">OK</span> ] Started network manager
+[ <span class="g">OK</span> ] Reached local file systems
+[ <span class="g">OK</span> ] Started time service
+[ <span class="g">OK</span> ] Started serial console
+[ <span class="g">OK</span> ] Reached multi-user mode
+
+<span class="c">Linux 6.12.19</span>  build-01
+
+build-01 login: <span class="cur"></span></div>
+      </div>
+      <div class="xkeys" data-co="4">
+        <span>esc</span><span>tab</span><span>ctrl</span><span>alt</span><span><i data-i="arrow-left"></i></span><span><i data-i="arrow-up"></i></span><span><i data-i="arrow-down"></i></span><span><i data-i="arrow-right"></i></span><span>fn</span>
+      </div>
+      <div class="oskb">
+        <div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div><i class="w"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="w"></i></div>
+        <div><i class="w"></i><i class="w"></i><i class="sp"></i><i class="w"></i></div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- Figure 18.5 · a request to attach, with Write still off -->
+<figure class="shot" id="console-grant-computer">
+  <div class="computer" data-bar="none">
+    <div class="session" data-sbar="open" data-tabs="desktop:fin-app-02,shell:build-01" data-as="as alex.urban">
+      <div class="remote desk" data-desk="work"></div>
+    </div>
+    <ds-modal title="share this desktop?" width="552">
+      <ds-body>
+        <div class="grant">
+          <p class="text">Workshop wants to join your open desktop. Choose what this AI assistant can do through MCP.</p>
+          <dl class="facts" data-co="1">
+            <dt>Client</dt><dd>Workshop</dd>
+            <dt>Session</dt><dd>fin-app-02 · desktop</dd>
+            <dt>As</dt><dd>Alex Urban</dd>
+            <dt>Until</dt><dd>09:24 today · 10 min</dd>
+          </dl>
+          <div class="option">
+            <ds-checkbox checked data-co="2">Read</ds-checkbox>
+            <p class="text small">See the whole desktop, including anything private on screen.</p>
+          </div>
+          <div class="option">
+            <ds-checkbox data-co="3">Write</ds-checkbox>
+            <p class="text small">Use the keyboard and pointer as you. You can take back control at any time.</p>
+          </div>
+        </div>
+      </ds-body>
+      <ds-footer>
+        <ds-button variant="ghost">decline</ds-button>
+        <ds-button variant="primary" data-co="4" data-co-side="right">allow read only</ds-button>
+      </ds-footer>
+    </ds-modal>
+  </div>
+</figure>
+
+<!-- Figure 18.6 · the person can take back control with the session bar closed -->
+<figure class="shot" id="console-control-computer">
+  <div class="computer" data-bar="none">
+    <div class="session physical" data-sbar="closed">
+      <div class="area" style="position: absolute; inset: 0 0 56px">
+        <div class="machine" data-boot style="height: 100%; width: auto" data-co="1"></div>
+      </div>
+      <div class="presence writes" data-co="2">
+        <i data-i="keyboard" class="s18"></i>
+        <span class="text">Workshop (AI) controls the screen of build-01.</span>
+        <span class="label">MCP · Read and Write · 8 min left</span>
+        <div class="row">
+          <ds-button variant="primary" icon="keyboard" data-co="3" data-co-side="bottom">take back control</ds-button>
+          <ds-button variant="ghost">pause sharing</ds-button>
+          <ds-button icon="unlink" data-co="4" data-co-side="right">stop sharing</ds-button>
+        </div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- Figure 18.7 · the same indication, for a client that can only read -->
+<figure class="shot" id="console-shell-computer">
+  <div class="computer" data-bar="none">
+    <div class="session" data-sbar="open" data-tabs="shell:build-01,desktop:fin-app-02" data-as="as alex">
+      <div class="remote term" style="top: 48px; bottom: 56px" data-term="shell" data-co="1"></div>
+      <div class="presence" data-co="2">
+        <i data-i="eye" class="s18"></i>
+        <span class="text">Workshop (AI) can read the shell on build-01.</span>
+        <span class="label">MCP · Read only · 8 min left</span>
+        <div class="row">
+          <ds-button variant="ghost">pause sharing</ds-button>
+          <ds-button icon="unlink" data-co="3" data-co-side="right">stop sharing</ds-button>
+        </div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- Figure 18.8 · the same machine after startup, with input delegated only on Serial -->
+<figure class="shot" id="console-write-computer">
+  <div class="computer" data-bar="none">
+    <div class="session physical with-client" data-sbar="open" data-tabs="desktop:build-01">
+      <div class="panes">
+        <section class="pane">
+          <div class="bar" data-co="1">
+            <i data-i="monitor" class="s16"></i>screen (KVM)
+            <span class="end"></span>
+            <ds-iconbutton variant="ghost" size="sm" icon="expand" label="screen only"></ds-iconbutton>
+            <ds-iconbutton variant="ghost" size="sm" icon="unplug" label="leave screen"></ds-iconbutton>
+          </div>
+          <div class="area"><div class="machine"><div class="remote desk" data-desk="signin"></div></div></div>
+        </section>
+        <section class="pane">
+          <div class="bar delegated">
+            <i data-i="cable" class="s16"></i>serial
+            <span class="focus" data-co="2" data-co-side="top"><i data-i="keyboard" class="s18"></i>Workshop has control</span>
+            <ds-iconbutton variant="ghost" size="sm" icon="expand" label="serial only"></ds-iconbutton>
+            <ds-iconbutton variant="ghost" size="sm" icon="unplug" label="leave serial"></ds-iconbutton>
+          </div>
+          <div class="area">
+<div class="remote term"><span class="w1">build-01</span>  <span class="d">ttyS0</span>
+
+[ <span class="g">OK</span> ] Mounted root file system
+[ <span class="g">OK</span> ] Started device manager
+[ <span class="g">OK</span> ] Loaded kernel modules
+[ <span class="g">OK</span> ] Started system journal
+[ <span class="g">OK</span> ] Mounted /home
+[ <span class="g">OK</span> ] Started network manager
+[ <span class="g">OK</span> ] Reached local file systems
+[ <span class="g">OK</span> ] Started time service
+[ <span class="g">OK</span> ] Started serial console
+[ <span class="g">OK</span> ] Reached multi-user mode
+
+<span class="c">Linux 6.12.19</span>  build-01
+
+build-01 login: alex
+Password:
+
+Welcome to build-01.
+Last login: Fri Nov 13 08:42:06 on ttyS0
+
+<span class="g">alex@build-01</span>:<span class="b">~</span>$ <span data-co="3" data-co-side="right">pwd<span class="cur"></span></span></div>
+          </div>
+        </section>
+      </div>
+      <div class="presence writes">
+        <i data-i="keyboard" class="s18"></i>
+        <span class="text">Workshop (AI) controls Serial on build-01.</span>
+        <span class="label">MCP · Read and Write · 8 min left</span>
+        <div class="row">
+          <ds-button variant="primary" icon="keyboard" data-co="4" data-co-side="bottom">take back control</ds-button>
+          <ds-button variant="ghost">pause sharing</ds-button>
+          <ds-button icon="unlink">stop sharing</ds-button>
+        </div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<script>
+  for (const display of document.querySelectorAll('[data-boot]')) {
+    display.append(document.getElementById('boot').content.cloneNode(true));
+  }
+</script>
+<script src="ds.js"></script>
+<script src="remote.js"></script>
+<script src="frame.js"></script>
+<script>
+  // The current physical console uses the machine icon in the shared session bar.
+  for (const icon of document.querySelectorAll('.physical .stab.on svg.i:first-child')) icon.innerHTML = window.ICONS.server;
+</script>
+</body>
+</html>

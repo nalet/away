@@ -58,7 +58,7 @@ const legendCount = (lens: string, cls: string) => all.filter((c: any) => classi
 <StarlightPage
 	frontmatter={{
 		title: 'Capability map',
-		description: 'Every capability of Away, by part and area: where each stands for a session over RDP, VNC or SSH, or for Away itself, and whether an expectation names it.',
+		description: 'Explore Away’s capabilities by connection, release and expectation, including the proposals for physical consoles and MCP clients.',
 		tableOfContents: false,
 		editUrl: false,
 	}}
@@ -69,18 +69,26 @@ const legendCount = (lens: string, cls: string) => all.filter((c: any) => classi
 		) : (
 			<div class="capmap" data-lens={first} data-way="all">
 				<p>
-					Every capability of Away, by part and area. Colour the tiles by where each stands: as a whole, for a session over
-					RDP, VNC or SSH, or for Away itself; or by whether an{' '}
-					<a href={`${BASE}/spec/capabilities/expectations/`}>expectation</a> names it. A tile opens its fact sheet. As
-					lists:{' '}
+					Colour each tile by release or by whether an{' '}
+					<a href={`${BASE}/spec/capabilities/expectations/`}>expectation</a> names it. Choose a connection to see
+					where a capability stands for RDP, VNC, SSH, KVM or SOL. Open a tile for its fact sheet.
+				</p>
+				<p>
+					The <a href={`${BASE}/spec/screens/console/`}>physical console proposal</a> covers keyboard, video and mouse
+					(KVM) and Serial over LAN (SOL). The proposed{' '}
+					<a href={`${BASE}/spec/capabilities/map/?q=mcp`}>Model Context Protocol (MCP) capabilities</a> show what
+					a client could read or change for each connection and in Away itself.
+				</p>
+				<p>
+					The lists group capabilities under{' '}
 					{lanes.map((l: any, i: number) => (
 						<>
-							{i > 0 && ', '}
+							{i > 0 && (i === lanes.length - 1 ? ' and ' : ', ')}
 							<a href={partLink(m, l.key)}>{l.label}</a>
 						</>
 					))}
-					; what is not planned, and why: <a href={`${BASE}/spec/capabilities/left-out/`}>what is left out</a>; how the
-					model is made: <a href={`${BASE}/spec/capabilities/`}>the model</a>.
+					. See <a href={`${BASE}/spec/capabilities/left-out/`}>what is left out</a> and{' '}
+					<a href={`${BASE}/spec/capabilities/`}>how to read the model</a>.
 				</p>
 
 				<form class="capmap-bar not-content" aria-label="the map's view">
