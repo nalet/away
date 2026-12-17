@@ -75,7 +75,9 @@ rules:
 
 For a direct link beside **serial**, add `kvm-url: https://controller.example/`
 to the serial entry. Use an HTTPS hostname without credentials, port, path,
-query or fragment. Only people with access to that serial entry see the link.
+query or custom fragment. For AMI controllers, the fixed suffix
+`/#remote_control` opens the Remote Control section after sign-in.
+Only people with access to that serial entry see the link.
 **Open KVM in browser** opens the controller in a new tab without sending
 a referrer. Sign in there separately and launch its KVM viewer. The controller
 manages access in that tab. Away keeps serial available and sends neither

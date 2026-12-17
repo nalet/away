@@ -143,7 +143,9 @@ export function Sharing({ name, go, children }: {
         const data = await status(stop.signal);
         if (stop.signal.aborted) return;
         setStale(false);
-        setStanding(data.enabled && data.standing?.policy && data.standing.machines.length ? data.standing : undefined);
+        const policy = data.enabled && data.standing?.policy && data.standing.machines.length ? data.standing : undefined;
+        setStanding(policy);
+        setReviewing((shown) => shown === policy?.policy ? shown : null);
         setGrants(data.enabled ? data.grants : []);
         for (const id of tried.current) {
           if (!data.grants.some((one) => one.id === id && one.state === 'pending')) tried.current.delete(id);
@@ -231,7 +233,12 @@ export function Sharing({ name, go, children }: {
     try {
       // Clear first. Even an unavailable server must not leave this browser
       // authorised for more requests. Stop matching active grants afterwards.
-      if (remembered() === standing.policy) window.localStorage.removeItem(preference);
+      try {
+        if (window.localStorage.getItem(preference) === standing.policy) window.localStorage.removeItem(preference);
+      } catch {
+        // Still revoke live grants if the browser refuses access to storage.
+        setError(true);
+      }
       setSaved(null);
       setReviewing(null);
       const stop = async () => {
@@ -294,7 +301,7 @@ export function Sharing({ name, go, children }: {
           </div>
         </Modal>
       )}
-      {pending[0] && !selected && !reviewing && (
+      {pending[0] && !selected && !reviewing && !(standing && viewAt(path) === 'sessions') && (
         <div className="share-request" role="status">
           <span>{t.asks(pending[0].client, pending[0].machine)}</span>
           <Button size="sm" onClick={() => setAsked(pending[0]!.id)}>{t.review}</Button>

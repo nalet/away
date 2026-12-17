@@ -154,7 +154,7 @@ test('busy serial retries only its own connection and a phone switches views wit
   const options = { busy: true };
   const host = await standIn(page, options);
   await page.goto(consolePath);
-  await expect(page.getByText(/in use/)).toBeVisible();
+  await expect(page.getByText(/busy or at its session limit/)).toBeVisible();
   await expect(page.locator('canvas.screen')).toBeVisible();
   options.busy = false;
   await page.getByRole('button', { name: 'try again' }).click();
@@ -172,7 +172,7 @@ test('busy serial retries only its own connection and a phone switches views wit
 });
 
 test('a direct KVM link opens only the configured controller in a separate tab and leaves serial in Away', async ({ page, context }) => {
-  const kvmUrl = 'https://panel.example/';
+  const kvmUrl = 'https://panel.example/#remote_control';
   const host = await standIn(page, { oneChannel: true, kvmUrl });
   // This tab is a local stand-in too. No request reaches a controller.
   await context.route('https://panel.example/**', (route) =>
@@ -340,6 +340,7 @@ test('standing serial control needs explicit consent, survives reload and can be
   await page.goto('/sessions');
   await expect(page.getByText(/automatic serial access off/)).toBeVisible();
   await page.getByRole('button', { name: 'Serial approvals' }).click();
+  await accessible(page);
   await page.getByRole('button', { name: 'cancel' }).click();
   expect(host.actions).toEqual([]);
   expect(host.requests).toEqual([]);
@@ -351,6 +352,7 @@ test('standing serial control needs explicit consent, survives reload and can be
   await expect(page).toHaveURL(consolePath + '/serial');
   await expect(page.getByText('Atlas has control')).toBeVisible();
   await expect(page.getByText(/until revoked/)).toBeVisible();
+  await accessible(page);
   expect(host.requests).toEqual(['machine=' + serial + '&mcp=grant-1']);
   await page.getByRole('button', { name: 'take back control' }).click();
   await expect(page.getByText(/MCP · reading/)).toBeVisible();

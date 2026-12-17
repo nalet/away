@@ -1018,6 +1018,10 @@ fn is_an_address(text: &str) -> bool {
 /// forms ending in a number as IPv4 addresses.
 fn kvm_origin(url: &str) -> Option<String> {
     let authority = url.strip_prefix("https://")?;
+    let (authority, route) = match authority.strip_suffix("/#remote_control") {
+        Some(host) if !host.ends_with('/') => (host, "#remote_control"),
+        _ => (authority, ""),
+    };
     let host = authority.strip_suffix('/').unwrap_or(authority).to_ascii_lowercase();
     let last = host.rsplit('.').next()?;
     if !is_an_address(&host)
@@ -1027,7 +1031,7 @@ fn kvm_origin(url: &str) -> Option<String> {
     {
         return None;
     }
-    Some(format!("https://{host}/"))
+    Some(format!("https://{host}/{route}"))
 }
 
 /// A named physical console. Each of its channels is an independently authorised entry.
@@ -1178,6 +1182,7 @@ rules:
 
     #[test]
     fn a_browser_kvm_link_is_only_a_fixed_https_hostname() {
+        assert_eq!(kvm_origin("https://Panel-01.Example/#remote_control").as_deref(), Some("https://panel-01.example/#remote_control"));
         assert_eq!(kvm_origin("https://Panel-01.Example").as_deref(), Some("https://panel-01.example/"));
         for invalid in [
             "http://panel.example/",

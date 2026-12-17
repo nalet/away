@@ -100,13 +100,13 @@ export function useAsked<Answer>(address: string): [Asked<Answer>, () => void] {
 }
 
 // This is an external link, never a session address or an MCP target.
-// Only accept the canonical HTTPS origin emitted for a permitted serial entry.
+// Allow a bare HTTPS origin or its fixed AMI Remote Control section.
 export function browserKvm(serial?: Machine): URL | null {
   const href = serial?.kvm_url;
-  if (serial?.desktop?.over !== 'serial' || !href || !/^https:\/\/[a-z0-9.-]+\/$/.test(href)) return null;
+  if (serial?.desktop?.over !== 'serial' || !href || !/^https:\/\/[a-z0-9.-]+\/(?:#remote_control)?$/.test(href)) return null;
   try {
     const url = new URL(href);
-    if (url.origin + '/' !== href || /^[\d.]+$/.test(url.hostname)) return null;
+    if (url.origin + '/' + url.hash !== href || /^[\d.]+$/.test(url.hostname)) return null;
     return url;
   } catch {
     return null;

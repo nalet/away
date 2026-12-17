@@ -9,7 +9,7 @@ export const texts = {
     signIn: (host: string) => `Sign in separately at ${host} in a new tab. Away doesn’t share that tab over MCP.`,
     explain: (name: string) => `See what ${name} shows as it starts. Anyone at the machine can see what you do on its screen.`,
     here: 'keyboard here', select: 'use keyboard here', readOnly: 'read only', open: 'opening…',
-    busy: 'This console is in use. Try again when the other person has finished.',
+    busy: 'The controller reports that this console is busy or at its session limit. Try again later.',
     disabled: 'This console is disabled on the machine.',
     unavailable: 'This console is unavailable.',
     changed: 'The machine did not prove its identity.',

@@ -210,6 +210,12 @@ fn only_the_signed_in_person_with_serial_access_gets_the_opaque_standing_policy(
     for private in [INSTALLATION, KEY_HASH, THREAD, "controller.example", "serial-line", "\"7c1f\""] {
         assert!(!page.write().contains(private));
     }
+    // The public name stayed the same, but the browser must not reuse consent for a different controller.
+    std::fs::write(files.0.join("machines.yaml"), SERIAL_FILES.replace("controller.example", "replacement.example")).unwrap();
+    until("the new controller requires fresh consent", || {
+        let changed = browser.get(&url).says();
+        changed.get("standing").and_then(|s| s.text_of("policy")).is_some_and(|p| Some(p) != policy.text_of("policy"))
+    });
     // Same machine access with another subject, then the right subject without its group.
     for person in [away_server::stand_in::person(), Json::object([("sub", "7c1f".into()), ("name", "Sam".into())])] {
         world.service.signs_in(person);
@@ -296,6 +302,7 @@ fn mcp_checks_the_bearer_resource_and_the_origin_on_every_call() {
     }
     let token = jwt(&world, "workshop", SCOPES, "7c1f");
     browser.sign_in(&world, "/");
+    assert!(browser.get(&format!("{}/api/mcp", world.away)).says().get("standing").is_none());
     assert_eq!(browser.ask("POST", &endpoint, &[("authorization", &token)]).status, 401);
     assert_eq!(browser.ask("POST", &endpoint, &[("origin", "https://another.example")]).status, 403);
     let init = send(&world, &token, r#"{"jsonrpc":"2.0","id":"a","method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#).says();
