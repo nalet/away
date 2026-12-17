@@ -88,7 +88,7 @@ export async function serve(stream) {
     const lines = messages(stream);
     const login = (await lines.next()).value;
     const target = await controller(login);
-    browser = await chromium.launch({
+    browser = process.env.AWAY_AMI_BROWSER === 'firefox' ? await (await import('./sandbox.js')).openFirefox() : await chromium.launch({
       channel: process.env.AWAY_CHROME_CHANNEL || undefined,
       executablePath: process.env.AWAY_CHROMIUM || undefined,
       headless: true, chromiumSandbox: true,

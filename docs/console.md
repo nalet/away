@@ -98,7 +98,7 @@ omit the viewer entirely.
 
 The gateway hands the viewer the fixed destination, certificate pin and
 account over a private Unix socket at `/run/away/console/kvm.sock`. The
-viewer runs a separate ephemeral Chromium instance per connection and
+viewer runs a separate ephemeral browser per connection and
 returns canvas pixels. It does not forward a controller page to the person
 or the MCP client. Keep browser debugging, traces and request logs off.
 The viewer is part of the gateway's trust boundary.
@@ -114,6 +114,28 @@ with the additional `chroot` system call allowed inside the namespace. We
 dropped all container capabilities and kept the root filesystem read-only.
 See [the viewer tests](../adapters/ami/viewer.test.js) for a synthetic
 controller that requires no infrastructure account.
+
+### Firefox on restricted Linux runtimes
+
+The separate `Dockerfile.firefox` image runs Playwright's pinned Firefox
+build. Use it only on Linux hosts enforcing seccomp with the same dropped
+capabilities, read-only root and private temporary memory as the chart.
+The browser opens a synthetic page first. Before reading any page from
+the controller it requires an isolated web process with no capabilities,
+no privilege escalation and a seccomp filter in addition to the container
+filter. An unreadable process status or missing filter fails the connection.
+WebRTC is disabled and controller traffic uses the same pinned transport.
+
+A runtime that denies unprivileged user namespaces prevents Firefox
+from using the additional namespace layer. Review
+[Mozilla's explanation](https://support.mozilla.org/en-US/kb/linux-security-warning)
+before choosing this variant. It needs no change to node security profiles.
+
+The Firefox workflow publishes its tested Linux AMD64 image as
+`ghcr.io/nalet/away:ami-firefox-<full commit>`. Verify its digest against
+the identity of `.github/workflows/viewer-firefox.yml` on main and set
+`console.viewer.image` to the verified digest. The two viewers speak the
+same private socket protocol. Choose one explicitly for the installation.
 
 ## Verification and limits
 

@@ -55,7 +55,7 @@ test('a pointer event cannot land on a controller toolbar', async () => {
 });
 
 test('a synthetic TLS controller sends video and receives balanced keyboard and pointer events', {
-  skip: !(process.env.AWAY_CHROMIUM || process.env.AWAY_CHROME_CHANNEL), timeout: 30000
+  skip: !(process.env.AWAY_CHROMIUM || process.env.AWAY_CHROME_CHANNEL || process.env.AWAY_AMI_BROWSER === 'firefox'), timeout: 30000
 }, async t => {
   const { service, pin } = server((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
