@@ -335,6 +335,21 @@ a.m:focus-visible { border-color: var(--cloud-blue); }
                    padding: 16px; background: var(--surface); border: 1px solid var(--border-2); box-shadow: 0 8px 24px #00000073; color: var(--fg); }
 .sess .sesspanel p { margin: 0; font-size: 14px; line-height: 1.45; }
 .sess .sesspanel p.off { color: var(--fg-muted); }
+/* The desktop's live figures stay in the picture panel unless pinned.
+   A pinned strip never takes input away from the machine. */
+.sess .sbar .sesspanel.picture { max-height: calc(100dvh - 64px); overflow-y: auto; }
+.sess .figures { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 0; padding: 12px 0;
+                 border-block: 1px solid var(--border); font: 13px/1.4 var(--ff-mono); }
+.sess .figures dt { color: var(--fg-muted); }
+.sess .figures dd { margin: 0; text-align: right; }
+.sess .figures.pinned { position: absolute; z-index: 1; bottom: 8px; right: 8px; max-width: calc(100% - 16px); display: flex;
+                        flex-wrap: wrap; justify-content: end; padding: 4px 8px; border: 1px solid var(--border-2); background: var(--surface);
+                        color: var(--fg); pointer-events: none; font-size: 12px; }
+.sess .figures.pinned dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 640px) {
+  .sess .sbar .sesspanel.picture { position: fixed; top: 48px; right: 8px; width: min(360px, calc(100vw - 16px)); }
+  .sess .sbar .on { min-width: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+}
 /* the files that were copied on the machine: each with its size and its button */
 .sess .sesspanel .files { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
 .sess .sesspanel .files li { display: flex; align-items: center; gap: 8px; font: 13px/1.3 var(--ff-mono); }

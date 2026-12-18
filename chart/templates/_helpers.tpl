@@ -74,6 +74,21 @@ capabilities, so it fits the strictest profile a cluster has.
 {{- $name := printf "%s-%s" (include "away.name" .root) .part -}}
 {{- $values := index .root.Values .part -}}
 {{- $viewer := and (eq .part "gateway") (include "away.viewer" .root) -}}
+{{- $settings := .root.Values.video | default dict -}}
+{{- $video := and (eq .part "gateway") $settings.enabled -}}
+{{- $selector := deepCopy (.root.Values.nodeSelector | default dict) -}}
+{{- $tolerations := .root.Values.tolerations | default list -}}
+{{- if $video -}}
+{{- range $labels := list $settings.nodeSelector (dict "kubernetes.io/os" "linux" "kubernetes.io/arch" "amd64") -}}
+{{- range $key, $val := $labels -}}
+{{- if and (hasKey $selector $key) (ne (get $selector $key) $val) -}}
+{{- fail (printf "video requires a compatible nodeSelector for %s" $key) -}}
+{{- end -}}
+{{- $_ := set $selector $key $val -}}
+{{- end -}}
+{{- end -}}
+{{- $tolerations = append $tolerations (dict "key" "nvidia.com/gpu" "operator" "Exists" "effect" "NoSchedule") -}}
+{{- end -}}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -90,8 +105,8 @@ metadata:
     {{- include "away.labels" . | nindent 4 }}
 spec:
   replicas: 1
-  {{- if and (eq .part "gateway") .root.Values.mcp.enabled }}
-  # The control registry lives with this gateway's sessions, including during an update.
+  {{- if and (eq .part "gateway") (or .root.Values.mcp.enabled $video) }}
+  # Keep one control registry and avoid needing a second GPU during updates.
   strategy:
     type: Recreate
   {{- end }}
@@ -159,6 +174,30 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+        {{- if $video }}
+        {{- /* Both images run as UID 65532 unless the platform assigns the pod a UID. */}}
+        - name: video
+          image: {{ $settings.image | quote }}
+          imagePullPolicy: {{ .root.Values.image.pullPolicy }}
+          env:
+            - name: AWAY_H264_SOCKET
+              value: /run/away/video/encode.sock
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: video
+              mountPath: /run/away/video
+          {{- $resources := $settings.resources | default dict }}
+          resources:
+            requests:
+              {{- merge (dict "nvidia.com/gpu" 1) ($resources.requests | default dict) | toYaml | nindent 14 }}
+            limits:
+              {{- merge (dict "nvidia.com/gpu" 1) ($resources.limits | default dict) | toYaml | nindent 14 }}
+        {{- end }}
         {{- if $viewer }}
         - name: ami-viewer
           image: {{ required "console.viewer.image is required for KVM" .root.Values.console.viewer.image | quote }}
@@ -199,11 +238,11 @@ spec:
             sizeLimit: 256Mi
         {{- end }}
       {{- end }}
-      {{- with .root.Values.nodeSelector }}
+      {{- with $selector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .root.Values.tolerations }}
+      {{- with $tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}

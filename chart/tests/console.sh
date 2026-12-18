@@ -59,3 +59,6 @@ for invalid in 'console.controllers[0].cidr=192.0.2.0/24' 'console.viewer.image=
     exit 1
   fi
 done
+
+# The release workflow runs this suite for every chart change.
+bash "$chart/tests/video.sh"

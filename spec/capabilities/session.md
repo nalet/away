@@ -58,9 +58,9 @@ How the machine's screen reaches one's own: its size, its sharpness, how smoothl
 | Fit the machine's screen to the window, and follow when its size changes | person | v1 | built | v1 | v1 | — | `fit-to-window` |
 | Fill the whole screen with a session | person | v1 | built | v1 | v1 | v1 | `fill-screen` |
 | Show a sharp picture on a high-density screen | system | v1 | later | v1 | — | — | `sharp-on-dense-screen` |
-| Show a screen at rest exactly, pixel for pixel | system | v1 | built | — | — | — | `exact-at-rest` |
-| Give up detail while the picture moves or the line is slow, and restore it after | system | v1 | v1 | — | — | — | `adapt-to-line` |
-| Choose between a sharper and a faster picture by hand | person | later | later | — | — | — | `choose-sharper-or-faster` |
+| Show a screen at rest exactly, pixel for pixel | system | built | built | — | — | — | `exact-at-rest` |
+| Give up detail while the picture moves or the line is slow, and restore it after | system | built | v1 | — | — | — | `adapt-to-line` |
+| Choose between a sharper and a faster picture by hand | person | built | later | — | — | — | `choose-sharper-or-faster` |
 | Show the desktop as it looks at the machine: its background, smooth fonts, its effects | system | v1 | — | — | — | — | `desktop-as-at-machine` |
 | Draw the pointer on one's own device, so that it moves without delay | system | built | v1 | — | — | — | `pointer-without-delay` |
 | Play a video on the machine smoothly | system | later | no | — | — | — | `play-video-smoothly` |

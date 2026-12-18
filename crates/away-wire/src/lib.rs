@@ -24,6 +24,18 @@ pub enum Carried {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NotThis(pub &'static str);
 
+/// How the pixels of one rectangle travel. A video rectangle is independently decodable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Format {
+    /// Exact, also understood by older browsers.
+    Png = 1,
+    /// A moving region, followed by exact pixels once it rests.
+    Jpeg = 2,
+    /// One Annex B access unit containing its own parameter sets and IDR.
+    H264 = 3,
+}
+
 /// What the gateway tells the browser.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToBrowser<'a> {
@@ -56,7 +68,11 @@ pub enum ToBrowser<'a> {
         /// places on the keyboard: it has no layout of the person's to read places with.
         written: bool,
     },
-    /// A rectangle of the picture: where it goes, and its pixels as a PNG picture.
+    /// The gateway understands a graphics preference and round-trip probes on this connection.
+    Graphics,
+    /// A browser's timing probe, echoed as sent.
+    Probe(u32),
+    /// One changed region, at its position on the desktop.
     Rectangle {
         /// Its left edge.
         left: u16,
@@ -66,8 +82,10 @@ pub enum ToBrowser<'a> {
         width: u16,
         /// How high.
         height: u16,
-        /// Its pixels.
-        png: &'a [u8],
+        /// The negotiated encoding of this region.
+        format: Format,
+        /// Its encoded pixels.
+        data: &'a [u8],
     },
     /// The rectangles sent since the last of these belong together, and have this
     /// number. The browser says when it has drawn them.
@@ -263,8 +281,6 @@ const THE_PERSONS_TEXT: u8 = 0x12;
 /// Which piece of a picture it is: the first, the last, or both.
 const FIRST: u8 = 1;
 const LAST: u8 = 2;
-/// The way a rectangle's pixels are written: as a PNG picture.
-const PNG: u8 = 1;
 
 impl ToBrowser<'_> {
     /// The message as it travels.
@@ -292,14 +308,16 @@ impl ToBrowser<'_> {
                 }
                 object(Json::object([("desktop", Json::Object(desktop))]))
             }
-            ToBrowser::Rectangle { left, top, width, height, png } => {
-                let mut bytes = Vec::with_capacity(10 + png.len());
+            ToBrowser::Graphics => object(Json::object([("graphics", true.into())])),
+            ToBrowser::Probe(probe) => object(Json::object([("probe", u64::from(probe).into())])),
+            ToBrowser::Rectangle { left, top, width, height, format, data } => {
+                let mut bytes = Vec::with_capacity(10 + data.len());
                 bytes.push(RECTANGLE);
                 for number in [left, top, width, height] {
                     bytes.extend(number.to_be_bytes());
                 }
-                bytes.push(PNG);
-                bytes.extend_from_slice(png);
+                bytes.push(format as u8);
+                bytes.extend_from_slice(data);
                 Carried::Bytes(bytes)
             }
             ToBrowser::Drawn(number) => object(Json::object([("drawn", u64::from(number).into())])),
@@ -529,6 +547,15 @@ pub enum FromBrowser {
         /// The password.
         password: Secret,
     },
+    /// Formats supported for motion on this connection. PNG is always supported.
+    Graphics {
+        /// Allow JPEG images.
+        jpeg: bool,
+        /// Allow independent H.264 frames.
+        h264: bool,
+    },
+    /// An opaque round-trip timing sample.
+    Probe(u32),
     /// The rectangles up to this number are drawn.
     Seen(u32),
     /// Keys and the pointer.
@@ -637,6 +664,14 @@ impl FromBrowser {
                 }
                 if let (Some(name), Some(password)) = (said.text_of("name"), said.text_of("password")) {
                     return Ok(FromBrowser::Credentials { name: name.to_string(), password: Secret::new(password) });
+                }
+                if let Some(graphics) = said.get("graphics") {
+                    let flag = |key| graphics.get(key).and_then(Json::flag).ok_or(NotThis("invalid graphics preference"));
+                    return Ok(FromBrowser::Graphics { jpeg: flag("jpeg")?, h264: flag("h264")? });
+                }
+                if let Some(value) = said.get("probe") {
+                    let probe = value.count().and_then(|v| u32::try_from(v).ok()).ok_or(NotThis("invalid probe"))?;
+                    return Ok(FromBrowser::Probe(probe));
                 }
                 if let Some(seen) = said.get("seen").and_then(Json::count).and_then(|seen| u32::try_from(seen).ok()) {
                     return Ok(FromBrowser::Seen(seen));
@@ -814,6 +849,21 @@ fn read_what_was_done(mut left: &[u8]) -> Result<Vec<Did>, NotThis> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn negotiates_graphics_and_bounds_round_trip_probes() {
+        let read = |s: &str| FromBrowser::read(&Carried::Text(s.to_string()));
+        assert_eq!(ToBrowser::Graphics.write(), Carried::Text(r#"{"graphics":true}"#.to_string()));
+        assert!(matches!(read(r#"{"graphics":{"jpeg":true,"h264":false}}"#), Ok(FromBrowser::Graphics { jpeg: true, h264: false })));
+        assert!(read(r#"{"graphics":{"jpeg":1,"h264":false}}"#).is_err());
+        assert!(read(r#"{"graphics":true}"#).is_err());
+        assert!(read(r#"{"probe":4294967296}"#).is_err());
+        assert!(matches!(FromBrowser::read(&ToBrowser::Probe(u32::MAX).write()), Ok(FromBrowser::Probe(u32::MAX))));
+        for (format, tag) in [(Format::Png, 1), (Format::Jpeg, 2), (Format::H264, 3)] {
+            let message = ToBrowser::Rectangle { left: 5, top: 1, width: 256, height: 20, format, data: &[9, 8] }.write();
+            assert_eq!(message, Carried::Bytes(vec![1, 0, 5, 0, 1, 1, 0, 0, 20, tag, 9, 8]));
+        }
+    }
+
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|byte| format!("{byte:02x}")).collect()
     }
@@ -836,7 +886,8 @@ mod tests {
             ToBrowser::Asks { again: false, instead: false, password_alone: false }.write(),
             ToBrowser::Asks { again: true, instead: false, password_alone: false }.write(),
             ToBrowser::Desktop { width: 1280, height: 800, written: false }.write(),
-            ToBrowser::Rectangle { left: 64, top: 128, width: 200, height: 120, png: &[0x89, 0x50, 0x4e, 0x47] }.write(),
+            ToBrowser::Rectangle { left: 64, top: 128, width: 200, height: 120, format: Format::Png, data: &[0x89, 0x50, 0x4e, 0x47] }
+                .write(),
             ToBrowser::Drawn(7).write(),
             ToBrowser::Failed { step: "reaching", why: "no-answer", details: "no answer within 10 seconds" }.write(),
             ToBrowser::Ended("left").write(),

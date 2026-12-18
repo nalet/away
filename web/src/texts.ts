@@ -232,6 +232,18 @@ export const texts = {
     windowsOf: (program: string) => `the windows of ${program}`,
     windows: 'windows',
     toFront: (title: string) => `bring to the front: ${title}`,
+    picture: {
+      name: 'picture',
+      performance: 'performance mode',
+      explain: 'Use up to 1920 × 1080 pixels for a faster desktop. This browser remembers your choice for this machine.',
+      figures: 'live session statistics',
+      resolution: 'desktop size',
+      codec: 'image format',
+      drawn: 'frames drawn',
+      roundTrip: 'round trip to Away',
+      received: 'data received',
+      keep: 'keep figures on screen',
+    },
     openBar: "open the session's bar",
     bar: "the session's bar",
     // the Away mark at the top of a program's rail: the machine's other programs

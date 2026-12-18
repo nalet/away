@@ -22,9 +22,9 @@ open-other-kinds,open,"Open a Telnet connection, a database or a web page",perso
 fit-to-window,picture,"Fit the machine's screen to the window, and follow when its size changes",person,v1,built,v1,v1,—,—,A Windows desktop and a shell take the size of the window. Away scales the physical screen locally
 fill-screen,picture,Fill the whole screen with a session,person,v1,built,v1,v1,v1,—,where the browser can; a phone's browser may not
 sharp-on-dense-screen,picture,Show a sharp picture on a high-density screen,system,v1,later,v1,—,—,—,a desktop over VNC has the size its machine gives it
-exact-at-rest,picture,"Show a screen at rest exactly, pixel for pixel",system,v1,built,—,—,—,—,
-adapt-to-line,picture,"Give up detail while the picture moves or the line is slow, and restore it after",system,v1,v1,—,—,—,—,
-choose-sharper-or-faster,picture,Choose between a sharper and a faster picture by hand,person,later,later,—,—,—,—,
+exact-at-rest,picture,"Show a screen at rest exactly, pixel for pixel",system,built,built,—,—,—,—,
+adapt-to-line,picture,"Give up detail while the picture moves or the line is slow, and restore it after",system,built,v1,—,—,—,—,
+choose-sharper-or-faster,picture,Choose between a sharper and a faster picture by hand,person,built,later,—,—,—,—,
 desktop-as-at-machine,picture,"Show the desktop as it looks at the machine: its background, smooth fonts, its effects",system,v1,—,—,—,—,—,
 pointer-without-delay,picture,"Draw the pointer on one's own device, so that it moves without delay",system,built,v1,—,—,—,—,
 play-video-smoothly,picture,Play a video on the machine smoothly,system,later,no,—,—,—,—,the browser plays the machine's own video stream; VNC has none

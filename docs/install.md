@@ -194,6 +194,28 @@ for that address, in the secret `<name>-between-parts`, and keeps both as they
 are through every update. The authority's key is kept nowhere. To have new
 ones, remove the secret and update.
 
+### Optional H.264 for RDP desktops
+
+JPEG and PNG work without a GPU. To use hardware H.264, first verify that
+a Linux amd64 worker has a free NVIDIA GPU with NVENC and that its runtime
+provides the video and compute libraries. Verify the signature of
+`ghcr.io/nalet/away:video-<commit>` from the main branch's `video.yml`
+workflow and pin that image by digest in the installation's values.
+
+```yaml
+video:
+  enabled: true
+  image: ghcr.io/nalet/away@sha256:<verified digest>
+```
+
+Use `video.nodeSelector` to select workers that support NVENC on a mixed
+cluster. Only the gateway gets the GPU toleration. Its encoder reserves one
+GPU and shares a private in-memory socket with the gateway under the same
+non-root UID. The gateway restarts during updates to release the GPU. Without
+a free GPU the pod waits for one. If encoding or decoding fails during a
+session, Away can continue with JPEG and PNG. Disable `video.enabled` to
+remove the helper and its GPU reservation.
+
 ## The farms' feeds
 
 A farm of Windows machines that the files name says itself what it publishes
@@ -452,6 +474,7 @@ Everything an installation is told is one of these. The chart's
 | `networkRules.authorityAt`, `networkRules.authorityPort` | where the organisation's authority is, as the peers of a NetworkPolicy, and its port; used once `domain.name` is set | any address, port 443 |
 | `monitoring.serviceMonitor`, `monitoring.alerts` | make a ServiceMonitor, and alert rules | no |
 | `server.resources`, `gateway.resources`, `issuer.resources` | what each part may use | small requests, and a limit on memory |
+| `video.enabled`, `video.image`, `video.nodeSelector`, `video.resources` | [H.264 encoder](#optional-h264-for-rdp-desktops), image digest, gateway worker labels and encoder resources | off |
 | `nodeSelector`, `tolerations` | where the parts run | anywhere |
 
 With an ingress controller that runs in a namespace of its own, name it in

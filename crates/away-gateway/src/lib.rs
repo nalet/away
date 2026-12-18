@@ -12,6 +12,7 @@
 //! | `AWAY_SERVER_AUTHORITIES_FILE` | the certificate of the authority that secures that address, as PEM |
 
 mod console;
+mod graphics;
 pub mod machine;
 pub mod restricted_admin;
 pub mod session;

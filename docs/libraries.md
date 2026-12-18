@@ -31,11 +31,12 @@ library has no line that says what it is for.
 | [saphyr-parser](https://crates.io/crates/saphyr-parser) | reads the files of machines and rules, which are YAML, and knows the line each thing is written in | 0.3.4 | — |
 | [tokio-tungstenite](https://crates.io/crates/tokio-tungstenite) | carries a session between a browser and the gateway: the WebSocket | 0.30.0 | `handshake` |
 | [png](https://crates.io/crates/png) | packs what a machine draws into pictures a browser reads by itself | 0.18.1 | — |
+| [image](https://crates.io/crates/image) | compresses detailed regions of a moving desktop as JPEG pictures | 0.25.10 | `jpeg` |
 | [futures-util](https://crates.io/crates/futures-util) | lets the gateway take and send a session's messages one by one | 0.3.34 | `sink` |
 | [tokio-postgres](https://crates.io/crates/tokio-postgres) | speaks to the database: the client that most programs in this language use | 0.7.18 | `runtime` |
 | [tokio-postgres-rustls](https://crates.io/crates/tokio-postgres-rustls) | lets rustls secure the connection to the database | 0.14.0 | `ring` |
 
-Away names 26 libraries. With what they bring with them, a build holds 171 in all, each in the version Cargo.lock names.
+Away names 27 libraries. With what they bring with them, a build holds 178 in all, each in the version Cargo.lock names.
 <!-- end: libraries -->
 
 ## The pages

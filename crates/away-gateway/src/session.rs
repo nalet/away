@@ -31,7 +31,10 @@ use crate::shown::{Pixels, Shown};
 use crate::themselves::Domain;
 use crate::{console, sharing, vnc};
 
+mod display;
 mod serial;
+#[cfg(test)]
+mod slow_browser;
 
 /// How long a browser gets to say which session it is, once its connection is open.
 const BEGINS_WITHIN: Duration = Duration::from_secs(10);
@@ -410,6 +413,7 @@ where
                         Some((server, &taken.session)),
                         around.stop.clone(),
                         &mut shared,
+                        taken.channel == "rdp",
                     )
                     .await
                 }
@@ -800,6 +804,7 @@ async fn show<Connection, Of: Shown>(
     records: Option<(&Server, &str)>,
     mut stop: Stop,
     shared: &mut sharing::Live,
+    adaptive: bool,
 ) -> Ended
 where
     Connection: AsyncRead + AsyncWrite + Unpin,
@@ -818,482 +823,495 @@ where
     if tell(browser, passes).await.is_err() {
         return Ended::BrowserGone;
     }
-    // everything is new to a browser that has seen nothing yet
-    let mut changed = Changed::default();
-    changed.add(Area { left: 0, top: 0, width: wide, height: high });
-    let (mut sent, mut seen) = (0u32, 0u32);
-    // a program whose last window was closed is at its end, once no new one came in its
-    // place and no program the person asked for is still on its way
-    let mut had_windows = false;
-    let mut closed_since: Option<tokio::time::Instant> = None;
-    // how long that is: longer after the machine showed a desktop it says nothing of, until
-    // a window shows again
-    let mut closed_for = CLOSED_FOR;
-    // when the browser is pinged next
-    let mut ping_at = tokio::time::Instant::now() + PINGS_EVERY;
-    // the pointer the browser was last told of: a machine says the same one again and again
-    let mut pointer_told: Option<Vec<u8>> = None;
-    // the programs asked for in the session, by their names, until the machine says whether they started
-    let mut asked_for: VecDeque<String> = VecDeque::new();
-    // the pieces of a picture the person copied, until its last one is there: nothing
-    // while none is on its way, or once it turned out larger than a picture may be
-    let mut arriving: Option<Vec<u8>> = None;
-    // the pieces of the message that says what long text they copied, the same way
-    let mut long: Option<Vec<u8>> = None;
-    // the files that were last copied on the machine, the one the person is having, and
-    // the one they asked for while a piece of another was still on its way
-    let mut listed: Vec<CopiedFile> = Vec::new();
-    let mut having: Option<Having> = None;
-    let mut next: Option<u32> = None;
-    let mut had = 0u32;
-    // the files the person copied, for the machine to paste; what the machine wants of
-    // them, in the order it asked; the piece that is being given, as it comes from the
-    // browser; and the files of which the machine had the end, which are records
-    let mut theirs: Vec<CopiedFile> = Vec::new();
-    let mut wants: VecDeque<Wanted> = VecDeque::new();
-    let mut giving: Option<(Wanted, Vec<u8>)> = None;
-    let mut handed: BTreeSet<u32> = BTreeSet::new();
-    loop {
-        // where the windows of the programs are goes out before what is drawn in them, and
-        // with them the icons that changed
-        if let Some((windows, in_front)) = desktop.windows() {
-            // while the machine shows a desktop of its own, the person sees all of it and
-            // the session waits for them
-            let whole = desktop.not_watched();
-            shared.windows(&windows, in_front, whole);
-            if tell(browser, ToBrowser::Windows { windows: &windows, in_front, whole }).await.is_err() {
-                return Ended::BrowserGone;
+    if adaptive && tell(browser, ToBrowser::Graphics).await.is_err() {
+        return Ended::BrowserGone;
+    }
+    let (sink, mut reader) = browser.split();
+    let (out, writer) = display::writer(sink);
+    let relay = async {
+        let mut display = display::Display::default();
+        display.redraw(wide, high);
+        let mut burst = 0;
+        // a program whose last window was closed is at its end, once no new one came in its
+        // place and no program the person asked for is still on its way
+        let mut had_windows = false;
+        let mut closed_since: Option<tokio::time::Instant> = None;
+        // how long that is: longer after the machine showed a desktop it says nothing of, until
+        // a window shows again
+        let mut closed_for = CLOSED_FOR;
+        // when the browser is pinged next
+        let mut ping_at = tokio::time::Instant::now() + PINGS_EVERY;
+        let mut tick_at = tokio::time::Instant::now() + machine::TICKS_EVERY;
+        // the pointer the browser was last told of: a machine says the same one again and again
+        let mut pointer_told: Option<Vec<u8>> = None;
+        // the programs asked for in the session, by their names, until the machine says whether they started
+        let mut asked_for: VecDeque<String> = VecDeque::new();
+        // the pieces of a picture the person copied, until its last one is there: nothing
+        // while none is on its way, or once it turned out larger than a picture may be
+        let mut arriving: Option<Vec<u8>> = None;
+        // the pieces of the message that says what long text they copied, the same way
+        let mut long: Option<Vec<u8>> = None;
+        // the files that were last copied on the machine, the one the person is having, and
+        // the one they asked for while a piece of another was still on its way
+        let mut listed: Vec<CopiedFile> = Vec::new();
+        let mut having: Option<Having> = None;
+        let mut next: Option<u32> = None;
+        let mut had = 0u32;
+        // the files the person copied, for the machine to paste; what the machine wants of
+        // them, in the order it asked; the piece that is being given, as it comes from the
+        // browser; and the files of which the machine had the end, which are records
+        let mut theirs: Vec<CopiedFile> = Vec::new();
+        let mut wants: VecDeque<Wanted> = VecDeque::new();
+        let mut giving: Option<(Wanted, Vec<u8>)> = None;
+        let mut handed: BTreeSet<u32> = BTreeSet::new();
+        loop {
+            // where the windows of the programs are goes out before what is drawn in them, and
+            // with them the icons that changed
+            if let Some((windows, in_front)) = desktop.windows() {
+                // while the machine shows a desktop of its own, the person sees all of it and
+                // the session waits for them
+                let whole = desktop.not_watched();
+                shared.windows(&windows, in_front, whole);
+                if out.tell(ToBrowser::Windows { windows: &windows, in_front, whole }).await.is_err() {
+                    return Ended::BrowserGone;
+                }
+                match (whole, desktop.windows_listed()) {
+                    (true, _) => (closed_since, closed_for) = (None, BACK_WITHIN),
+                    (false, 0) if had_windows => closed_since = closed_since.or(Some(tokio::time::Instant::now())),
+                    (false, 0) => {}
+                    (false, _) => (had_windows, closed_since, closed_for) = (true, None, CLOSED_FOR),
+                }
             }
-            match (whole, desktop.windows_listed()) {
-                (true, _) => (closed_since, closed_for) = (None, BACK_WITHIN),
-                (false, 0) if had_windows => closed_since = closed_since.or(Some(tokio::time::Instant::now())),
-                (false, 0) => {}
-                (false, _) => (had_windows, closed_since, closed_for) = (true, None, CLOSED_FOR),
-            }
-        }
-        for (window, png) in desktop.icons() {
-            if tell(browser, ToBrowser::Icon { window, png: &png }).await.is_err() {
-                return Ended::BrowserGone;
-            }
-        }
-        // the shape the machine gave its pointer, as the browser draws it
-        let pointer = match desktop.pointer() {
-            Some(away_rdp::pointer::Pointer::Shape(shape)) => pointer_png(&shape).map(|png| (shape.x, shape.y, png)).ok_or("usual"),
-            Some(away_rdp::pointer::Pointer::Usual) => Err("usual"),
-            Some(away_rdp::pointer::Pointer::Hidden) => Err("none"),
-            None => Err(""),
-        };
-        let pointer_said = match &pointer {
-            Ok((x, y, png)) => [&x.to_be_bytes()[..], &y.to_be_bytes(), png].concat(),
-            Err(is) => is.as_bytes().to_vec(),
-        };
-        let told = match &pointer {
-            Err("") => None,
-            _ if pointer_told.as_ref() == Some(&pointer_said) => None,
-            Ok((x, y, png)) => Some(ToBrowser::Pointer { x: *x, y: *y, png }),
-            Err(is) => Some(ToBrowser::PointerIs(is)),
-        };
-        if let Some(told) = told {
-            pointer_told = Some(pointer_said);
-            if tell(browser, told).await.is_err() {
-                return Ended::BrowserGone;
-            }
-        }
-        // the icons of the tray, and their pictures after them
-        if let Some(icons) = desktop.tray() {
-            if tell(browser, ToBrowser::Tray(&icons)).await.is_err() {
-                return Ended::BrowserGone;
-            }
-        }
-        for (window, icon, png) in desktop.tray_pictures() {
-            if tell(browser, ToBrowser::TrayPicture { window, icon, png: &png }).await.is_err() {
-                return Ended::BrowserGone;
-            }
-        }
-        for started in desktop.started_later() {
-            let program = asked_for.pop_front().unwrap_or_default();
-            let details = started.as_ref().err().map_or("", String::as_str);
-            // why a machine didn't start a program is for whoever looks after it, too: most often
-            // the program is published at a place where it no longer is
-            if let (Some(starts), false) = (&starts, started.is_ok()) {
-                starts.lines.warn(
-                    "a program did not start in a session",
-                    &[("session", starts.session.into()), ("program", program.as_str().into()), ("details", details.into())],
-                );
-            }
-            let started = started.is_ok();
-            if tell(browser, ToBrowser::Started { program: &program, started, details }).await.is_err() {
-                return Ended::BrowserGone;
-            }
-            if !started && had_windows && desktop.windows_listed() == 0 && !desktop.not_watched() {
-                closed_since = closed_since.or(Some(tokio::time::Instant::now()));
-            }
-        }
-        let closing = closed_since.filter(|_| asked_for.is_empty());
-        let closed = async {
-            match closing {
-                Some(since) => tokio::time::sleep_until(since + closed_for).await,
-                None => std::future::pending().await,
-            }
-        };
-        // what changed goes out once the browser has drawn what went before: states in
-        // between are left out, and the picture it gets is always the newest
-        if !changed.is_empty() && sent.wrapping_sub(seen) < ON_THEIR_WAY {
-            let rectangles = packed(desktop.picture(), changed.take(wide, high)).await;
-            for (area, png) in &rectangles {
-                let rectangle = ToBrowser::Rectangle {
-                    left: area.left as u16,
-                    top: area.top as u16,
-                    width: area.width as u16,
-                    height: area.height as u16,
-                    png,
-                };
-                if tell(browser, rectangle).await.is_err() {
+            for (window, png) in desktop.icons() {
+                if out.tell(ToBrowser::Icon { window, png: &png }).await.is_err() {
                     return Ended::BrowserGone;
                 }
             }
-            sent = sent.wrapping_add(1);
-            if tell(browser, ToBrowser::Drawn(sent)).await.is_err() {
-                return Ended::BrowserGone;
-            }
-        }
-        tokio::select! {
-            // the browser is pinged, so that the connection is never quiet for long
-            () = tokio::time::sleep_until(ping_at) => {
-                ping_at = tokio::time::Instant::now() + PINGS_EVERY;
-                if browser.send(Message::Ping(Vec::new().into())).await.is_err() {
+            // the shape the machine gave its pointer, as the browser draws it
+            let pointer = match desktop.pointer() {
+                Some(away_rdp::pointer::Pointer::Shape(shape)) => pointer_png(&shape).map(|png| (shape.x, shape.y, png)).ok_or("usual"),
+                Some(away_rdp::pointer::Pointer::Usual) => Err("usual"),
+                Some(away_rdp::pointer::Pointer::Hidden) => Err("none"),
+                None => Err(""),
+            };
+            let pointer_said = match &pointer {
+                Ok((x, y, png)) => [&x.to_be_bytes()[..], &y.to_be_bytes(), png].concat(),
+                Err(is) => is.as_bytes().to_vec(),
+            };
+            let told = match &pointer {
+                Err("") => None,
+                _ if pointer_told.as_ref() == Some(&pointer_said) => None,
+                Ok((x, y, png)) => Some(ToBrowser::Pointer { x: *x, y: *y, png }),
+                Err(is) => Some(ToBrowser::PointerIs(is)),
+            };
+            if let Some(told) = told {
+                pointer_told = Some(pointer_said);
+                if out.tell(told).await.is_err() {
                     return Ended::BrowserGone;
                 }
             }
-            // a machine that reads a card over the connection is told how time passes
-            _ = tokio::time::sleep(machine::TICKS_EVERY) => {
-                if let Err(failed) = desktop.tick().await {
-                    return ended_by(failed);
-                }
-            }
-            arrived = desktop.arrives() => {
-                let drawn = match arrived {
-                    Ok(()) => desktop.take().await,
-                    Err(failed) => Err(failed),
-                };
-                let areas = match drawn {
-                    Ok(areas) => areas,
-                    Err(failed) => return ended_by(failed),
-                };
-                // the machine offers its desktop anew, at another size: the browser is
-                // told the size, and everything of the new picture is new to it
-                let resized=desktop.resized();
-                if resized || !areas.is_empty(){ shared.changed(); }
-                if resized {
-                    (wide, high) = (desktop.picture().width, desktop.picture().height);
-                    if tell(browser, ToBrowser::Desktop { width: wide as u16, height: high as u16, written }).await.is_err() {
-                        return Ended::BrowserGone;
-                    }
-                    changed = Changed::default();
-                    changed.add(Area { left: 0, top: 0, width: wide, height: high });
-                }
-                areas.into_iter().for_each(|area| changed.add(area));
-                // what was copied on the machine is for the person's clipboard
-                if let Some(text) = desktop.copied() {
-                    if tell(browser, ToBrowser::Copied(&text)).await.is_err() {
-                        return Ended::BrowserGone;
-                    }
-                }
-                // its formatting comes after it, where the text has some
-                if let Some(formatted) = desktop.copied_formatting() {
-                    if tell(browser, ToBrowser::Formatted(&formatted)).await.is_err() {
-                        return Ended::BrowserGone;
-                    }
-                }
-                // what the machine wants of the files the person copied, as it pastes
-                // them: the browser is asked for it, a piece at a time
-                wants.extend(desktop.wanted());
-                if wants_the_next(browser, &mut wants, &mut giving).await.is_err() {
+            // the icons of the tray, and their pictures after them
+            if let Some(icons) = desktop.tray() {
+                if out.tell(ToBrowser::Tray(&icons)).await.is_err() {
                     return Ended::BrowserGone;
                 }
-                // the files that were copied: which they are. What the person was having
-                // of the ones before is given up
-                if let Some(files) = desktop.copied_files() {
-                    let told: Vec<away_wire::CopiedFile> =
-                        files.iter().map(|file| away_wire::CopiedFile { name: file.name.clone(), size: file.size, folder: file.folder }).collect();
-                    listed = files;
-                    next = None;
-                    if having.take().is_some() && tell(browser, ToBrowser::File { whole: false }).await.is_err() {
-                        return Ended::BrowserGone;
-                    }
-                    if tell(browser, ToBrowser::CopiedFiles(&told)).await.is_err() {
-                        return Ended::BrowserGone;
-                    }
+            }
+            for (window, icon, png) in desktop.tray_pictures() {
+                if out.tell(ToBrowser::TrayPicture { window, icon, png: &png }).await.is_err() {
+                    return Ended::BrowserGone;
                 }
-                // a piece of the file the person is having goes on to them, and the next
-                // one is asked for: the machine is asked no faster than the browser takes
-                if let Some(piece) = desktop.piece() {
-                    let mut ends = None;
-                    match (having.as_mut(), piece) {
-                        // given up meanwhile: the piece is dropped
-                        (Some(file), _) if file.given_up => having = None,
-                        (Some(file), Some(piece)) if !piece.is_empty() => {
-                            file.came += piece.len() as u64;
-                            if tell(browser, ToBrowser::PieceOfAFile(&piece)).await.is_err() {
-                                return Ended::BrowserGone;
+            }
+            for started in desktop.started_later() {
+                let program = asked_for.pop_front().unwrap_or_default();
+                let details = started.as_ref().err().map_or("", String::as_str);
+                // why a machine didn't start a program is for whoever looks after it, too: most often
+                // the program is published at a place where it no longer is
+                if let (Some(starts), false) = (&starts, started.is_ok()) {
+                    starts.lines.warn(
+                        "a program did not start in a session",
+                        &[("session", starts.session.into()), ("program", program.as_str().into()), ("details", details.into())],
+                    );
+                }
+                let started = started.is_ok();
+                if out.tell(ToBrowser::Started { program: &program, started, details }).await.is_err() {
+                    return Ended::BrowserGone;
+                }
+                if !started && had_windows && desktop.windows_listed() == 0 && !desktop.not_watched() {
+                    closed_since = closed_since.or(Some(tokio::time::Instant::now()));
+                }
+            }
+            let closing = closed_since.filter(|_| asked_for.is_empty());
+            let closed = async {
+                match closing {
+                    Some(since) => tokio::time::sleep_until(since + closed_for).await,
+                    None => std::future::pending().await,
+                }
+            };
+            display.start(desktop.picture());
+            // Input gets the first poll, even if the machine is drawing constantly.
+            // Yield after eight consecutive messages to give every other source a turn.
+            let yield_input = burst == 8;
+            let previous = std::mem::take(&mut burst);
+            tokio::select! {
+                biased;
+                () = stop.wait() => return Ended::Updating,
+                () = closed => return Ended::Closed,
+                told = async {
+                    if yield_input { tokio::task::yield_now().await; }
+                    said(&mut reader).await
+                } => {
+                    burst = if yield_input { 1 } else { previous + 1 };
+                    match told {
+                        Some(FromBrowser::Did(_) | FromBrowser::Window {..} | FromBrowser::Tray {..} | FromBrowser::Start(_)) if !shared.input() => {}
+                        Some(FromBrowser::Did(did)) => {
+                            shared.local(records);
+                            shared.pointer(&did);
+                            if let Err(failed) = desktop.did(&did).await {
+                                return ended_by(failed);
                             }
-                            // all of it, by the size the machine named, or more to come
-                            let whole = file.size > 0 && file.came >= file.size;
-                            match whole {
-                                true => ends = Some(true),
-                                false => match desktop.ask_for_a_piece(file.at, file.came).await {
-                                    Ok(true) => {}
-                                    Ok(false) => ends = Some(false),
-                                    Err(failed) => return ended_by(failed),
+                        }
+                        Some(FromBrowser::Seen(number)) => display.seen(number, &out),
+                        Some(FromBrowser::Graphics {jpeg,h264}) if adaptive => display.negotiate(jpeg,h264,wide,high),
+                        Some(FromBrowser::Probe(id)) if adaptive => {
+                            if out.tell(ToBrowser::Probe(id)).await.is_err() {return Ended::BrowserGone;}
+                        }
+                        Some(FromBrowser::Window { id, does }) => {
+                            shared.local(records);
+                            if let Err(failed) = desktop.window(id, does).await {
+                                return ended_by(failed);
+                            }
+                        }
+                        Some(FromBrowser::Tray { window, icon, does }) => {
+                            shared.local(records);
+                            if let Err(failed) = desktop.use_tray(window, icon, does).await {
+                                return ended_by(failed);
+                            }
+                        }
+                        Some(FromBrowser::Start(program)) => {
+                            shared.local(records);
+                            // the server says whether the person may open it there, and what it is
+                            let asked = match &starts {
+                                Some(starts) => match starts.server.start(starts.session, &program).await {
+                                    Ok(asked) => asked,
+                                    Err(why) => {
+                                        starts.lines.warn(
+                                            "a program could not be asked for in a session",
+                                            &[("session", starts.session.into()), ("program", program.as_str().into()), ("why", why.as_str().into())],
+                                        );
+                                        None
+                                    }
                                 },
-                            }
-                        }
-                        // a piece of nothing: the file ends there
-                        (Some(_), Some(_)) => ends = Some(true),
-                        (Some(_), None) => ends = Some(false),
-                        (None, _) => {}
-                    }
-                    // the file is at its end, one way or the other: only then is it no longer had
-                    if let (Some(whole), Some(file)) = (ends, having.take_if(|_| ends.is_some())) {
-                        if tell(browser, ToBrowser::File { whole }).await.is_err() {
-                            return Ended::BrowserGone;
-                        }
-                        // a file that passed is a record: its name and its size, and no more of it
-                        if let (true, Some((server, session))) = (whole, records) {
-                            had += 1;
-                            let (number, size) = (had.to_string(), file.came.to_string());
-                            let _ = server
-                                .told(session, "file", &[("number", &number), ("name", &file.name), ("size", &size), ("direction", "from-the-machine")])
-                                .await;
-                        }
-                    }
-                    // the file they asked for meanwhile is begun
-                    if let (None, Some(at)) = (&having, next.take()) {
-                        match begin_having(desktop, &listed, at).await {
-                            Ok(Some(file)) => having = Some(file),
-                            Ok(None) => {
-                                if tell(browser, ToBrowser::File { whole: false }).await.is_err() {
-                                    return Ended::BrowserGone;
+                                None => None,
+                            };
+                            match asked {
+                                Some(run) => {
+                                    if let Err(failed) = desktop.start(&run).await {
+                                        return ended_by(failed);
+                                    }
+                                    asked_for.push_back(program);
+                                }
+                                None => {
+                                    if out.tell(ToBrowser::Started { program: &program, started: false, details: "" }).await.is_err() {
+                                        return Ended::BrowserGone;
+                                    }
                                 }
                             }
-                            Err(failed) => return ended_by(failed),
                         }
-                    }
-                }
-                // a picture goes as one a browser reads by itself, packed by the gateway:
-                // the browser gets nothing the machine wrote
-                if let Some(picture) = desktop.copied_picture() {
-                    if let Some(png) = packed_whole(picture).await {
-                        if tell(browser, ToBrowser::CopiedPicture { png: &png }).await.is_err() {
-                            return Ended::BrowserGone;
-                        }
-                    }
-                }
-            }
-            Some(call) = shared.next() => {
-                if let Err(failed)=shared.graphical(call,desktop).await {return ended_by(failed);}
-            }
-            told = said(browser) => match told {
-                Some(FromBrowser::Did(_) | FromBrowser::Window {..} | FromBrowser::Tray {..} | FromBrowser::Start(_)) if !shared.input() => {}
-                Some(FromBrowser::Did(did)) => {
-                    shared.local(records);
-                    shared.pointer(&did);
-                    if let Err(failed) = desktop.did(&did).await {
-                        return ended_by(failed);
-                    }
-                }
-                Some(FromBrowser::Seen(number)) => seen = number,
-                Some(FromBrowser::Window { id, does }) => {
-                    shared.local(records);
-                    if let Err(failed) = desktop.window(id, does).await {
-                        return ended_by(failed);
-                    }
-                }
-                Some(FromBrowser::Tray { window, icon, does }) => {
-                    shared.local(records);
-                    if let Err(failed) = desktop.use_tray(window, icon, does).await {
-                        return ended_by(failed);
-                    }
-                }
-                Some(FromBrowser::Start(program)) => {
-                    shared.local(records);
-                    // the server says whether the person may open it there, and what it is
-                    let asked = match &starts {
-                        Some(starts) => match starts.server.start(starts.session, &program).await {
-                            Ok(asked) => asked,
-                            Err(why) => {
-                                starts.lines.warn(
-                                    "a program could not be asked for in a session",
-                                    &[("session", starts.session.into()), ("program", program.as_str().into()), ("why", why.as_str().into())],
-                                );
-                                None
+                        Some(FromBrowser::Leaves) => return Ended::Left,
+                        // what the person copied on their own device can be pasted on the machine
+                        Some(FromBrowser::Copied(text)) => {
+                            if let Err(failed) = desktop.offer(&text).await {
+                                return ended_by(failed);
                             }
+                        }
+                        Some(FromBrowser::CopiedFormatted { text, formatted }) => {
+                            if let Err(failed) = desktop.offer_formatted(&text, &formatted).await {
+                                return ended_by(failed);
+                            }
+                        }
+                        // text that is longer than a message comes as the message that says it, in
+                        // pieces: once it is whole it is read as that message
+                        Some(FromBrowser::CopiedText { first, last, piece }) => {
+                            if first {
+                                long = Some(Vec::new());
+                            }
+                            long = long.filter(|held| held.len() + piece.len() <= LONGEST_TEXT_FROM_A_BROWSER);
+                            if let Some(held) = long.as_mut() {
+                                held.extend_from_slice(&piece);
+                            }
+                            let whole = long.take_if(|_| last).and_then(|whole| String::from_utf8(whole).ok());
+                            let offered = match whole.and_then(|whole| FromBrowser::read(&Carried::Text(whole)).ok()) {
+                                Some(FromBrowser::Copied(text)) => desktop.offer(&text).await,
+                                Some(FromBrowser::CopiedFormatted { text, formatted }) => desktop.offer_formatted(&text, &formatted).await,
+                                _ => Ok(()),
+                            };
+                            if let Err(failed) = offered {
+                                return ended_by(failed);
+                            }
+                        }
+                        // a file that was copied on the machine, by its place among those listed:
+                        // what is in it is asked for, a piece at a time. One at a time: while a
+                        // piece of another is on its way, this one waits for it
+                        Some(FromBrowser::File(at)) => match having.as_mut() {
+                            Some(file) => {
+                                file.given_up = true;
+                                next = Some(at);
+                            }
+                            None => match begin_having(desktop, &listed, at).await {
+                                Ok(Some(file)) => having = Some(file),
+                                Ok(None) => {
+                                    if out.tell(ToBrowser::File { whole: false }).await.is_err() {
+                                        return Ended::BrowserGone;
+                                    }
+                                }
+                                Err(failed) => return ended_by(failed),
+                            },
                         },
-                        None => None,
-                    };
-                    match asked {
-                        Some(run) => {
-                            if let Err(failed) = desktop.start(&run).await {
+                        // they give up on it: the piece that is on its way is dropped when it comes
+                        Some(FromBrowser::NoFile) => {
+                            next = None;
+                            if let Some(file) = having.as_mut() {
+                                file.given_up = true;
+                            }
+                        }
+                        // the files they copied, for the machine to paste: it is told their names
+                        // and sizes. What it wanted of the ones before is not given any more
+                        Some(FromBrowser::Gives(files)) => {
+                            for (wanted, _) in giving.take().into_iter().chain(wants.drain(..).map(|wanted| (wanted, Vec::new()))) {
+                                if let Err(failed) = desktop.give_a_piece(wanted.number, None).await {
+                                    return ended_by(failed);
+                                }
+                            }
+                            theirs = files.into_iter().map(|file| CopiedFile { name: file.name, size: file.size, folder: false }).collect();
+                            handed.clear();
+                            if let Err(failed) = desktop.offer_files(theirs.clone()).await {
                                 return ended_by(failed);
                             }
-                            asked_for.push_back(program);
                         }
-                        None => {
-                            if tell(browser, ToBrowser::Started { program: &program, started: false, details: "" }).await.is_err() {
+                        // what the machine wanted of one comes in pieces: once its last one is
+                        // there, the machine is given it. More than it wanted is not given
+                        Some(FromBrowser::OfTheirFile { first, last, piece }) => {
+                            if let Some((wanted, came)) = giving.as_mut() {
+                                if first {
+                                    came.clear();
+                                }
+                                let fits = came.len() + piece.len() <= wanted.length as usize;
+                                came.extend_from_slice(if fits { &piece } else { &[] });
+                                if last || !fits {
+                                    let (wanted, came) = giving.take().expect("what is being given");
+                                    if let Err(failed) = desktop.give_a_piece(wanted.number, fits.then_some(came.as_slice())).await {
+                                        return ended_by(failed);
+                                    }
+                                    // a file of which the machine had the end passed: that is a record
+                                    let file = theirs.get(wanted.file as usize).filter(|file| fits && wanted.from + came.len() as u64 >= file.size);
+                                    if let (Some(file), true, Some((server, session))) = (file, handed.insert(wanted.file), records) {
+                                        had += 1;
+                                        let (number, size) = (had.to_string(), file.size.to_string());
+                                        let _ = server
+                                            .told(session, "file", &[("number", &number), ("name", &file.name), ("size", &size), ("direction", "to-the-machine")])
+                                            .await;
+                                    }
+                                    if wants_the_next(&out, &mut wants, &mut giving).await.is_err() {
+                                        return Ended::BrowserGone;
+                                    }
+                                }
+                            }
+                        }
+                        // their device has nothing to give of it: the machine is told so
+                        Some(FromBrowser::NothingOfTheirFile) => {
+                            if let Some((wanted, _)) = giving.take() {
+                                if let Err(failed) = desktop.give_a_piece(wanted.number, None).await {
+                                    return ended_by(failed);
+                                }
+                            }
+                            if wants_the_next(&out, &mut wants, &mut giving).await.is_err() {
                                 return Ended::BrowserGone;
                             }
                         }
-                    }
-                }
-                Some(FromBrowser::Leaves) => return Ended::Left,
-                // what the person copied on their own device can be pasted on the machine
-                Some(FromBrowser::Copied(text)) => {
-                    if let Err(failed) = desktop.offer(&text).await {
-                        return ended_by(failed);
-                    }
-                }
-                Some(FromBrowser::CopiedFormatted { text, formatted }) => {
-                    if let Err(failed) = desktop.offer_formatted(&text, &formatted).await {
-                        return ended_by(failed);
-                    }
-                }
-                // text that is longer than a message comes as the message that says it, in
-                // pieces: once it is whole it is read as that message
-                Some(FromBrowser::CopiedText { first, last, piece }) => {
-                    if first {
-                        long = Some(Vec::new());
-                    }
-                    long = long.filter(|held| held.len() + piece.len() <= LONGEST_TEXT_FROM_A_BROWSER);
-                    if let Some(held) = long.as_mut() {
-                        held.extend_from_slice(&piece);
-                    }
-                    let whole = long.take_if(|_| last).and_then(|whole| String::from_utf8(whole).ok());
-                    let offered = match whole.and_then(|whole| FromBrowser::read(&Carried::Text(whole)).ok()) {
-                        Some(FromBrowser::Copied(text)) => desktop.offer(&text).await,
-                        Some(FromBrowser::CopiedFormatted { text, formatted }) => desktop.offer_formatted(&text, &formatted).await,
-                        _ => Ok(()),
-                    };
-                    if let Err(failed) = offered {
-                        return ended_by(failed);
-                    }
-                }
-                // a file that was copied on the machine, by its place among those listed:
-                // what is in it is asked for, a piece at a time. One at a time: while a
-                // piece of another is on its way, this one waits for it
-                Some(FromBrowser::File(at)) => match having.as_mut() {
-                    Some(file) => {
-                        file.given_up = true;
-                        next = Some(at);
-                    }
-                    None => match begin_having(desktop, &listed, at).await {
-                        Ok(Some(file)) => having = Some(file),
-                        Ok(None) => {
-                            if tell(browser, ToBrowser::File { whole: false }).await.is_err() {
-                                return Ended::BrowserGone;
+                        // a picture they copied comes in pieces: once it is whole, and is one,
+                        // the machine is told that it can be pasted
+                        Some(FromBrowser::CopiedPicture { first, last, piece }) => {
+                            if first {
+                                arriving = Some(Vec::new());
+                            }
+                            arriving = arriving.filter(|held| held.len() + piece.len() <= LARGEST_FROM_A_BROWSER);
+                            if let Some(held) = arriving.as_mut() {
+                                held.extend_from_slice(&piece);
+                            }
+                            // only its last piece makes it whole: until then it goes on arriving
+                            if let Some(png) = arriving.take_if(|_| last) {
+                                if let Some(picture) = unpacked(png).await {
+                                    if let Err(failed) = desktop.offer_picture(picture).await {
+                                        return ended_by(failed);
+                                    }
+                                }
                             }
                         }
-                        Err(failed) => return ended_by(failed),
-                    },
+                        // the window has another size, or is on another screen: a machine that
+                        // follows it is told, and offers its desktop anew
+                        Some(FromBrowser::Sized { width, height, scale, phone }) => {
+                            let now = screen_for(width, height, scale, phone);
+                            if now != screen {
+                                match desktop.resize(now).await {
+                                    Ok(true) => screen = now,
+                                    Ok(false) => {}
+                                    Err(failed) => return ended_by(failed),
+                                }
+                            }
+                        }
+                        Some(_) => {}
+                        None => return Ended::BrowserGone,
+                    }
                 },
-                // they give up on it: the piece that is on its way is dropped when it comes
-                Some(FromBrowser::NoFile) => {
-                    next = None;
-                    if let Some(file) = having.as_mut() {
-                        file.given_up = true;
+                ready = display.ready() => match ready {
+                    Ok(Some(pictures)) => {
+                        if display.send(pictures,&out).await.is_err() { return Ended::BrowserGone; }
                     }
-                }
-                // the files they copied, for the machine to paste: it is told their names
-                // and sizes. What it wanted of the ones before is not given any more
-                Some(FromBrowser::Gives(files)) => {
-                    for (wanted, _) in giving.take().into_iter().chain(wants.drain(..).map(|wanted| (wanted, Vec::new()))) {
-                        if let Err(failed) = desktop.give_a_piece(wanted.number, None).await {
-                            return ended_by(failed);
-                        }
-                    }
-                    theirs = files.into_iter().map(|file| CopiedFile { name: file.name, size: file.size, folder: false }).collect();
-                    handed.clear();
-                    if let Err(failed) = desktop.offer_files(theirs.clone()).await {
-                        return ended_by(failed);
-                    }
-                }
-                // what the machine wanted of one comes in pieces: once its last one is
-                // there, the machine is given it. More than it wanted is not given
-                Some(FromBrowser::OfTheirFile { first, last, piece }) => {
-                    if let Some((wanted, came)) = giving.as_mut() {
-                        if first {
-                            came.clear();
-                        }
-                        let fits = came.len() + piece.len() <= wanted.length as usize;
-                        came.extend_from_slice(if fits { &piece } else { &[] });
-                        if last || !fits {
-                            let (wanted, came) = giving.take().expect("what is being given");
-                            if let Err(failed) = desktop.give_a_piece(wanted.number, fits.then_some(came.as_slice())).await {
-                                return ended_by(failed);
-                            }
-                            // a file of which the machine had the end passed: that is a record
-                            let file = theirs.get(wanted.file as usize).filter(|file| fits && wanted.from + came.len() as u64 >= file.size);
-                            if let (Some(file), true, Some((server, session))) = (file, handed.insert(wanted.file), records) {
-                                had += 1;
-                                let (number, size) = (had.to_string(), file.size.to_string());
-                                let _ = server
-                                    .told(session, "file", &[("number", &number), ("name", &file.name), ("size", &size), ("direction", "to-the-machine")])
-                                    .await;
-                            }
-                            if wants_the_next(browser, &mut wants, &mut giving).await.is_err() {
-                                return Ended::BrowserGone;
-                            }
-                        }
-                    }
-                }
-                // their device has nothing to give of it: the machine is told so
-                Some(FromBrowser::NothingOfTheirFile) => {
-                    if let Some((wanted, _)) = giving.take() {
-                        if let Err(failed) = desktop.give_a_piece(wanted.number, None).await {
-                            return ended_by(failed);
-                        }
-                    }
-                    if wants_the_next(browser, &mut wants, &mut giving).await.is_err() {
+                    Ok(None) => {}
+                    Err(()) => return Ended::Machine("the desktop image could not be packed".into()),
+                },
+                // the browser is pinged, so that the connection is never quiet for long
+                () = tokio::time::sleep_until(ping_at) => {
+                    ping_at = tokio::time::Instant::now() + PINGS_EVERY;
+                    if out.message(Message::Ping(Vec::new().into())).await.is_err() {
                         return Ended::BrowserGone;
                     }
                 }
-                // a picture they copied comes in pieces: once it is whole, and is one,
-                // the machine is told that it can be pasted
-                Some(FromBrowser::CopiedPicture { first, last, piece }) => {
-                    if first {
-                        arriving = Some(Vec::new());
+                // a machine that reads a card over the connection is told how time passes
+                _ = tokio::time::sleep_until(tick_at) => {
+                    tick_at = tokio::time::Instant::now() + machine::TICKS_EVERY;
+                    if let Err(failed) = desktop.tick().await {
+                        return ended_by(failed);
                     }
-                    arriving = arriving.filter(|held| held.len() + piece.len() <= LARGEST_FROM_A_BROWSER);
-                    if let Some(held) = arriving.as_mut() {
-                        held.extend_from_slice(&piece);
+                }
+                Some(call) = shared.next() => {
+                    if let Err(failed)=shared.graphical(call,desktop).await {return ended_by(failed);}
+                }
+                arrived = desktop.arrives() => {
+                    let drawn = match arrived {
+                        Ok(()) => desktop.take().await,
+                        Err(failed) => Err(failed),
+                    };
+                    let areas = match drawn {
+                        Ok(areas) => areas,
+                        Err(failed) => return ended_by(failed),
+                    };
+                    // the machine offers its desktop anew, at another size: the browser is
+                    // told the size, and everything of the new picture is new to it
+                    let resized=desktop.resized();
+                    if resized || !areas.is_empty(){ shared.changed(); }
+                    if resized {
+                        (wide, high) = (desktop.picture().width, desktop.picture().height);
+                        if out.tell(ToBrowser::Desktop { width: wide as u16, height: high as u16, written }).await.is_err() {
+                            return Ended::BrowserGone;
+                        }
+                        display.redraw(wide,high);
                     }
-                    // only its last piece makes it whole: until then it goes on arriving
-                    if let Some(png) = arriving.take_if(|_| last) {
-                        if let Some(picture) = unpacked(png).await {
-                            if let Err(failed) = desktop.offer_picture(picture).await {
-                                return ended_by(failed);
+                    areas.into_iter().for_each(|area| display.change(area));
+                    // what was copied on the machine is for the person's clipboard
+                    if let Some(text) = desktop.copied() {
+                        if out.tell(ToBrowser::Copied(&text)).await.is_err() {
+                            return Ended::BrowserGone;
+                        }
+                    }
+                    // its formatting comes after it, where the text has some
+                    if let Some(formatted) = desktop.copied_formatting() {
+                        if out.tell(ToBrowser::Formatted(&formatted)).await.is_err() {
+                            return Ended::BrowserGone;
+                        }
+                    }
+                    // what the machine wants of the files the person copied, as it pastes
+                    // them: the browser is asked for it, a piece at a time
+                    wants.extend(desktop.wanted());
+                    if wants_the_next(&out, &mut wants, &mut giving).await.is_err() {
+                        return Ended::BrowserGone;
+                    }
+                    // the files that were copied: which they are. What the person was having
+                    // of the ones before is given up
+                    if let Some(files) = desktop.copied_files() {
+                        let told: Vec<away_wire::CopiedFile> =
+                            files.iter().map(|file| away_wire::CopiedFile { name: file.name.clone(), size: file.size, folder: file.folder }).collect();
+                        listed = files;
+                        next = None;
+                        if having.take().is_some() && out.tell(ToBrowser::File { whole: false }).await.is_err() {
+                            return Ended::BrowserGone;
+                        }
+                        if out.tell(ToBrowser::CopiedFiles(&told)).await.is_err() {
+                            return Ended::BrowserGone;
+                        }
+                    }
+                    // a piece of the file the person is having goes on to them, and the next
+                    // one is asked for: the machine is asked no faster than the browser takes
+                    if let Some(piece) = desktop.piece() {
+                        let mut ends = None;
+                        match (having.as_mut(), piece) {
+                            // given up meanwhile: the piece is dropped
+                            (Some(file), _) if file.given_up => having = None,
+                            (Some(file), Some(piece)) if !piece.is_empty() => {
+                                file.came += piece.len() as u64;
+                                if out.tell(ToBrowser::PieceOfAFile(&piece)).await.is_err() {
+                                    return Ended::BrowserGone;
+                                }
+                                // all of it, by the size the machine named, or more to come
+                                let whole = file.size > 0 && file.came >= file.size;
+                                match whole {
+                                    true => ends = Some(true),
+                                    false => match desktop.ask_for_a_piece(file.at, file.came).await {
+                                        Ok(true) => {}
+                                        Ok(false) => ends = Some(false),
+                                        Err(failed) => return ended_by(failed),
+                                    },
+                                }
+                            }
+                            // a piece of nothing: the file ends there
+                            (Some(_), Some(_)) => ends = Some(true),
+                            (Some(_), None) => ends = Some(false),
+                            (None, _) => {}
+                        }
+                        // the file is at its end, one way or the other: only then is it no longer had
+                        if let (Some(whole), Some(file)) = (ends, having.take_if(|_| ends.is_some())) {
+                            if out.tell(ToBrowser::File { whole }).await.is_err() {
+                                return Ended::BrowserGone;
+                            }
+                            // a file that passed is a record: its name and its size, and no more of it
+                            if let (true, Some((server, session))) = (whole, records) {
+                                had += 1;
+                                let (number, size) = (had.to_string(), file.came.to_string());
+                                let _ = server
+                                    .told(session, "file", &[("number", &number), ("name", &file.name), ("size", &size), ("direction", "from-the-machine")])
+                                    .await;
+                            }
+                        }
+                        // the file they asked for meanwhile is begun
+                        if let (None, Some(at)) = (&having, next.take()) {
+                            match begin_having(desktop, &listed, at).await {
+                                Ok(Some(file)) => having = Some(file),
+                                Ok(None) => {
+                                    if out.tell(ToBrowser::File { whole: false }).await.is_err() {
+                                        return Ended::BrowserGone;
+                                    }
+                                }
+                                Err(failed) => return ended_by(failed),
+                            }
+                        }
+                    }
+                    // a picture goes as one a browser reads by itself, packed by the gateway:
+                    // the browser gets nothing the machine wrote
+                    if let Some(picture) = desktop.copied_picture() {
+                        if let Some(png) = packed_whole(picture).await {
+                            if out.tell(ToBrowser::CopiedPicture { png: &png }).await.is_err() {
+                                return Ended::BrowserGone;
                             }
                         }
                     }
                 }
-                // the window has another size, or is on another screen: a machine that
-                // follows it is told, and offers its desktop anew
-                Some(FromBrowser::Sized { width, height, scale, phone }) => {
-                    let now = screen_for(width, height, scale, phone);
-                    if now != screen {
-                        match desktop.resize(now).await {
-                            Ok(true) => screen = now,
-                            Ok(false) => {}
-                            Err(failed) => return ended_by(failed),
-                        }
-                    }
-                }
-                Some(_) => {}
-                None => return Ended::BrowserGone,
-            },
-            () = closed => return Ended::Closed,
-            // the gateway stops: the browser is told, so that it comes back by itself
-            () = stop.wait() => return Ended::Updating,
+
+            }
         }
+    };
+    tokio::select! {
+        ended = relay => ended,
+        _ = writer => Ended::BrowserGone,
     }
 }
 
@@ -1407,17 +1425,10 @@ fn pointer_png(shape: &away_rdp::pointer::Shape) -> Option<Vec<u8>> {
 
 /// Asks the browser for the next piece the machine wants of a file the person copied,
 /// where none is being given: one at a time, in the order the machine asked.
-async fn wants_the_next<Connection>(
-    browser: &mut WebSocketStream<Connection>,
-    wants: &mut VecDeque<Wanted>,
-    giving: &mut Option<(Wanted, Vec<u8>)>,
-) -> Result<(), ()>
-where
-    Connection: AsyncRead + AsyncWrite + Unpin,
-{
+async fn wants_the_next(browser: &display::Output, wants: &mut VecDeque<Wanted>, giving: &mut Option<(Wanted, Vec<u8>)>) -> Result<(), ()> {
     if giving.is_none() {
         if let Some(wanted) = wants.pop_front() {
-            tell(browser, ToBrowser::Wants { file: wanted.file, from: wanted.from, length: wanted.length }).await?;
+            browser.tell(ToBrowser::Wants { file: wanted.file, from: wanted.from, length: wanted.length }).await?;
             *giving = Some((wanted, Vec::new()));
         }
     }
@@ -1520,9 +1531,9 @@ fn why_word(why: Why) -> &'static str {
 
 /// The next thing the browser says. Nothing where its connection ended, or where what
 /// it sent is no message of a session.
-async fn said<Connection>(browser: &mut WebSocketStream<Connection>) -> Option<FromBrowser>
+async fn said<S>(browser: &mut S) -> Option<FromBrowser>
 where
-    Connection: AsyncRead + AsyncWrite + Unpin,
+    S: futures_util::Stream<Item = tokio_tungstenite::tungstenite::Result<Message>> + Unpin,
 {
     loop {
         let carried = match browser.next().await? {
@@ -1541,11 +1552,14 @@ async fn tell<Connection>(browser: &mut WebSocketStream<Connection>, says: ToBro
 where
     Connection: AsyncRead + AsyncWrite + Unpin,
 {
-    let message = match says.write() {
+    browser.send(message(says)).await.map_err(|_| ())
+}
+
+fn message(says: ToBrowser<'_>) -> Message {
+    match says.write() {
         Carried::Text(text) => Message::text(text),
         Carried::Bytes(bytes) => Message::binary(bytes),
-    };
-    browser.send(message).await.map_err(|_| ())
+    }
 }
 
 /// Says why the session ended, and closes the browser's connection.

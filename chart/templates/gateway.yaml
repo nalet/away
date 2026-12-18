@@ -37,6 +37,15 @@
 {{- if include "away.viewer" . }}
 {{- $mounts = append $mounts (dict "at" "/run/away/console" "volume" (dict "name" "console" "emptyDir" (dict "medium" "Memory" "sizeLimit" "1Mi"))) -}}
 {{- end }}
+{{- $video := .Values.video | default dict -}}
+{{- if and (hasKey $video "enabled") (not (kindIs "bool" $video.enabled)) }}{{ fail "video.enabled must be true or false" }}{{ end -}}
+{{- if $video.enabled }}
+{{- if or (not (kindIs "string" $video.image)) (not (regexMatch "^([a-z0-9._-]+(:[0-9]+)?/)?[a-z0-9][a-z0-9._/-]*@sha256:[0-9a-f]{64}$" $video.image)) -}}
+{{- fail "video.image must name an image pinned by its sha256 digest" -}}
+{{- end -}}
+{{- $told = append $told (dict "name" "AWAY_H264_SOCKET" "value" "/run/away/video/encode.sock") -}}
+{{- $mounts = append $mounts (dict "at" "/run/away/video" "volume" (dict "name" "video" "emptyDir" (dict "medium" "Memory" "sizeLimit" "1Mi"))) -}}
+{{- end }}
 {{- $more := list -}}
 {{- if .Values.mcp.enabled }}
 {{- $more = append $more (dict "name" "mcp-internal" "port" 8084) -}}

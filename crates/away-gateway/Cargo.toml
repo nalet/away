@@ -27,6 +27,7 @@ hyper-util.workspace = true
 tokio-tungstenite.workspace = true
 futures-util.workspace = true
 png.workspace = true
+image.workspace = true
 
 [dev-dependencies]
 away-gateway = { workspace = true, features = ["stand-in"] }

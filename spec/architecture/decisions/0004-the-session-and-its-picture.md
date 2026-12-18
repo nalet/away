@@ -1,6 +1,6 @@
 # ADR-0004: One connection a session, and the gateway keeps the picture
 
-**Status:** Accepted · 2026-11-14. The session's connection and the gateway's picture are built for a Windows desktop: the browser gets what changed as rectangles in the exact format, only as fast as it confirms them, and its keys and pointer go to the machine. The format that gives up detail, copies, the pointer's shape and a session that outlives its connection are not built. The targets for the picture are measured before the design is taken as settled (see [Validation](#validation)).
+**Status:** Accepted · 2026-11-14. Updated 2026-12-18. RDP desktops support adaptive picture quality, a smaller desktop on request and live browser measurements. The targets below remain goals for end-to-end measurements.
 
 ## Context
 
@@ -21,8 +21,24 @@ Two questions follow. What carries a session between the browser and Away? And w
 3. **The browser gets rectangles it can decode itself.** A rectangle is new pixels, or a copy from elsewhere in the picture where the machine reports a move. New pixels travel in two formats that every browser decodes without help: one that gives up detail, for what is moving, and one that is exact, for what has come to rest. The browser draws them on a canvas. The page holds no decoder of its own.
 4. **The gateway sends only as fast as the browser confirms.** When the line is slow it leaves out states in between and lowers the detail of what moves. When the picture rests, it sends it again exactly.
 5. **The pointer's shape travels on its own**, and the browser shows it as its own pointer.
-6. **The gateway never makes video.** A machine's own video stream is passed through to the browser's video decoder, with `play-video-smoothly`, later.
+6. **Hardware compression is optional.** A separate encoder can compress a changing region into one independent H.264 frame. The gateway retains its own exact screen and can always return to JPEG and PNG. Playing a machine's own video stream remains separate work.
 7. **A session outlives its connection for a while.** When the connection drops, the gateway holds the session for a time the operator sets. A browser that comes back, in the same tab or another, is sent the whole picture once and then what changes. For a shell the gateway keeps the bytes that were written meanwhile ([ADR-0005](./0005-the-shells-screen-in-the-browser.md)).
+
+### Delivering an RDP desktop
+
+The gateway offers adaptive images after the desktop opens. A browser can agree
+to JPEG, independent H.264 frames, or both. Until then every rectangle is PNG.
+The tenth byte of a rectangle identifies PNG (1), JPEG (2) or H.264 (3).
+If decoding fails, the browser withdraws the format. The gateway refreshes the
+whole desktop in a supported format.
+
+A session can have one snapshot being encoded and two unconfirmed batches.
+The gateway reads input while the encoder works and the writer sends prior
+updates. Acknowledgements from the browser include time spent waiting to draw.
+A backlog or long acknowledgement time lowers JPEG quality. Small changes
+and flat areas use PNG. After 425 ms without another lossy batch the gateway
+schedules exact pixels for affected areas that have settled. Resizing discards
+unfinished work at the old dimensions.
 
 ### Validation
 

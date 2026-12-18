@@ -106,6 +106,18 @@ keeping:
 keptSecrets:
   secretName: ""
 
+# Optional hardware H.264 encoding for RDP desktops. Enabling this reserves
+# one NVIDIA GPU for the gateway. Select nodes whose GPU supports NVENC.
+video:
+  enabled: false
+  # Full image reference pinned by digest, e.g. registry.example.com/video@sha256:...
+  image: ""
+  # Extra gateway-only labels in addition to nodeSelector, Linux and amd64.
+  nodeSelector: {}
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {memory: 1Gi}
+
 # The physical console is off until a controller is listed. Each entry grants
 # the gateway access to just that IPv4 /32 on TCP 443 (KVM), UDP 623 (IPMI
 # Serial over LAN), or both. Use one entry per controller. Keep those ports

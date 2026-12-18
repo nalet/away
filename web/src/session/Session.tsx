@@ -5,7 +5,7 @@
 // has them on its desktop.
 import { Button, Chevron, EmptyState, Field, IconButton, Input, Spinner } from '@nalet/design-system';
 import { AppWindow, Check, ChevronUp, ClipboardList, Keyboard, Maximize, Minimize, Monitor, TextCursorInput, Unplug, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent as KeyOfReact, PointerEvent as PointerOfReact, ReactNode } from 'react';
 
 import { desktopOver, pageOf, useMachines } from '../machines';
@@ -16,6 +16,8 @@ import { ClipboardPanel, useClipboard } from './Clipboard';
 import type { Held, Passes, Takes } from './Clipboard';
 import { isHeld, layoutName, layoutOf, placeOf, symOf, symOfPlace } from './keys';
 import { PhoneKeys } from './PhoneKeys';
+import { desktopSize, Graphics } from './graphics';
+import { Figures, Picture } from './Picture';
 import { Presence, useSharing } from './Sharing';
 import { ChannelStatus } from './ChannelStatus';
 import type { Pane } from './ChannelStatus';
@@ -72,7 +74,8 @@ function takesControl(message: string | Uint8Array) {
 // One session with a machine's desktop, or with its programs: from asking the server for
 // it to its end. A session of programs starts the program it was asked to start, or picks
 // up the programs left running at the machine.
-function useSession(machine: string, program: string | null, method?: string, starts?: string | null, opening?: string, physical = false) {
+function useSession(machine: string, program: string | null, method?: string, starts?: string | null, opening?: string, physical = false, rdp = false) {
+  const graphics = useMemo(() => rdp ? new Graphics(machine) : null, [rdp, machine]);
   const [session, setSession] = useState('');
   const [currentPicture, setCurrentPicture] = useState(false);
   const { reclaim, bound } = useSharing();
@@ -195,6 +198,8 @@ function useSession(machine: string, program: string | null, method?: string, st
     const again = (updating: boolean) => {
       if (over) return;
       setCurrentPicture(false);
+      // The new connection may open before the previous close event.
+      graphics?.close();
       connection?.close();
       tries += 1;
       setLost({ tries, updating });
@@ -238,10 +243,14 @@ function useSession(machine: string, program: string | null, method?: string, st
       socket.current = opened;
       // whether this connection said how it ends: one that closes without a word is lost
       let told = false;
-      opened.onopen = () =>
-        opened.send(begins(ticket, window.innerWidth - (docked(program) ? RAIL : 0), window.innerHeight, layout, Math.round(window.devicePixelRatio * 100), roomy(program)));
+      opened.onopen = () => {
+        const { width, height, scale } = requestedSize(program, graphics);
+        opened.send(begins(ticket, width, height, layout, scale, roomy(program)));
+      };
+      const count = new TextEncoder();
       opened.onmessage = (event: MessageEvent<string | ArrayBuffer>) => {
         if (over || told || connection !== opened) return;
+        graphics?.received(typeof event.data === 'string' ? count.encode(event.data).byteLength : event.data.byteLength);
         if (typeof event.data !== 'string') {
           // a picture that was copied on the machine, for the person's clipboard
           const picture = readCopiedPicture(event.data);
@@ -310,11 +319,23 @@ function useSession(machine: string, program: string | null, method?: string, st
           if (!rectangle) return;
           drawing = drawing
             .then(async () => {
-              const picture = await createImageBitmap(new Blob([rectangle.png], { type: 'image/png' }));
-              if (!over && !told && opened === connection) canvas.getContext('2d')?.drawImage(picture, rectangle.left, rectangle.top);
-              picture.close();
+              if (over || told || opened !== connection) return;
+              const picture = rectangle.codec === 'PNG'
+                ? await createImageBitmap(new Blob([rectangle.data], { type: 'image/png' }))
+                : await graphics?.decode(rectangle);
+              if (!picture) return;
+              try {
+                if (over || told || opened !== connection) return;
+                canvas.getContext('2d')?.drawImage(picture, rectangle.left, rectangle.top);
+                graphics?.painted(rectangle);
+              } finally {
+                picture.close();
+              }
             })
-            .catch(() => { if (physical) opened.close(); });
+            .catch(() => {
+              if (physical) opened.close();
+              else if (!over && !told && opened === connection) graphics?.failed(rectangle.codec);
+            });
           return;
         }
         const said = readSaid(event.data);
@@ -348,6 +369,10 @@ function useSession(machine: string, program: string | null, method?: string, st
             setLost(null);
             setState({ is: 'open' });
           });
+        } else if ('graphics' in said && said.graphics === true) {
+          void graphics?.offer(opened);
+        } else if ('probe' in said) {
+          graphics?.echoed(said.probe);
         } else if ('drawn' in said) {
           lastPicture.current = performance.now();
           setWaking(false);
@@ -355,6 +380,7 @@ function useSession(machine: string, program: string | null, method?: string, st
           drawing = drawing.then(() => {
             if (over || told || connection !== opened || opened.readyState !== WebSocket.OPEN) return;
             if (physical) setCurrentPicture(true);
+            graphics?.drawn();
             opened.send(seen(number));
           });
         } else if ('failed' in said) {
@@ -414,6 +440,7 @@ function useSession(machine: string, program: string | null, method?: string, st
         else if ('pointer' in said) pointerIs(said.pointer);
       };
       opened.onclose = () => {
+        if (!over && connection === opened) graphics?.close();
         if (over || told || connection !== opened) return;
         // a connection that ends without a word: a desktop that was open is opened
         // again, and one that never was open was never a session
@@ -448,6 +475,7 @@ function useSession(machine: string, program: string | null, method?: string, st
       comingBack.current = null;
       if (connection?.readyState === WebSocket.OPEN) connection.send(leaves());
       connection?.close();
+      graphics?.close();
       socket.current = null;
       activeSession.current = '';
       pictures.forEach((picture) => picture.close());
@@ -456,7 +484,7 @@ function useSession(machine: string, program: string | null, method?: string, st
       pointerIs('usual');
       if (shownAs) URL.revokeObjectURL(shownAs);
     };
-  }, [machine, program, method, starts, attempt, canvas, opening, physical, bound]);
+  }, [machine, program, method, starts, attempt, canvas, opening, physical, bound, graphics]);
 
   const say = useCallback((message: string | Uint8Array<ArrayBuffer>) => {
     if (activeSession.current !== session || socket.current?.readyState !== WebSocket.OPEN) return;
@@ -481,6 +509,7 @@ function useSession(machine: string, program: string | null, method?: string, st
   );
   return {
     session,
+    graphics,
     currentPicture,
     waking,
     cameBack,
@@ -566,13 +595,14 @@ export function Session({ showMachine, ...session }: SessionProps & { showMachin
 export function BrowserSession({ name, apps, starts, method, go, contact, machine, opening, pane }: SessionProps & { machine: Machine | null }) {
   const picksUp = apps && starts === null;
   const program = apps ? (starts ?? texts.leftRunning.apps) : null;
-  const { session, currentPicture, state, windows, inFront, allShows, icons, tray, trayPictures, layout, written, started, passes, copied, have, giveUp, gave, give, canvas, say, lost, tryNow, leave, again, waking, cameBack } = useSession(
+  const { session, graphics, currentPicture, state, windows, inFront, allShows, icons, tray, trayPictures, layout, written, started, passes, copied, have, giveUp, gave, give, canvas, say, lost, tryNow, leave, again, waking, cameBack } = useSession(
     name,
     program,
     method,
     starts,
     opening,
     !!pane,
+    !pane && !apps && !!machine?.desktop && desktopOver(machine) === 'rdp',
   );
   const current = currentPicture && !lost && state.is === 'open';
   const update = pane?.update;
@@ -610,6 +640,7 @@ export function BrowserSession({ name, apps, starts, method, go, contact, machin
         <Desktop
           pane={pane}
           current={current}
+          graphics={graphics}
           name={pane?.label ?? name}
           program={program}
           windows={windows}
@@ -853,6 +884,11 @@ function roomy(program: string | null): boolean {
   return program === null && window.matchMedia(PHONE).matches;
 }
 
+// Opening, reconnecting and resizing all use the same desktop size.
+function requestedSize(program: string | null, graphics: Graphics | null) {
+  return desktopSize(window.innerWidth - (docked(program) ? RAIL : 0), window.innerHeight, Math.round(window.devicePixelRatio * 100), !!graphics?.smaller);
+}
+
 // Whether the page is on a phone, following the device as it is turned.
 function usePhone(): boolean {
   const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
@@ -962,6 +998,7 @@ type KeysOfBrowser = { lock?: () => Promise<void>; unlock?: () => void };
 // click and the wheel go to the machine. Of a program, the windows show where the
 // machine has them on its desktop, and what is around them is Away's ground.
 function Desktop({
+  graphics,
   pane,
   current,
   name,
@@ -992,6 +1029,7 @@ function Desktop({
   leave,
   otherMachines,
 }: {
+  graphics: Graphics | null;
   pane?: Pane;
   current: boolean;
   name: string;
@@ -1037,6 +1075,11 @@ function Desktop({
   const keysOf = useRef<HTMLSpanElement | null>(null);
   // whether the panel of the clipboard is open
   const [clip, setClip] = useState(false);
+  const [picture, setPicture] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    if (!bar || clip || keys) setPicture(false);
+  }, [bar, clip, keys]);
   // whether the machine's programs are listed, under the mark of a program's rail; the
   // program asked for that is on its way, and the last one that didn't start
   const [launch, setLaunch] = useState(false);
@@ -1128,21 +1171,22 @@ function Desktop({
   // the desktop follows the window: once the window has rested at another size, the
   // gateway is told, and a machine that follows its client's screen offers its desktop
   // anew at that size
+  const resize = useCallback(() => {
+    const { width, height, scale } = requestedSize(program, graphics);
+    say(sized(width, height, scale, roomy(program)));
+  }, [program, graphics, say]);
   useEffect(() => {
     let rests: number | undefined;
     const changed = () => {
       window.clearTimeout(rests);
-      rests = window.setTimeout(
-        () => say(sized(window.innerWidth - (docked(program) ? RAIL : 0), window.innerHeight, Math.round(window.devicePixelRatio * 100), roomy(program))),
-        300,
-      );
+      rests = window.setTimeout(resize, 300);
     };
     window.addEventListener('resize', changed);
     return () => {
       window.clearTimeout(rests);
       window.removeEventListener('resize', changed);
     };
-  }, [say]);
+  }, [resize]);
 
   // the menu's first key combination has the focus when it opens
   useEffect(() => {
@@ -1667,6 +1711,13 @@ function Desktop({
           <TextCursorInput size={16} aria-hidden="true" />
         </IconButton>
       )}
+      {graphics && (
+        <Picture graphics={graphics} canvas={canvas} open={picture} toggle={(open) => {
+          setClip(false);
+          setKeys(false);
+          setPicture(open);
+        }} resize={resize} pinned={pinned} pin={setPinned} />
+      )}
       <IconButton variant="ghost" label={filled ? t.unfill : t.fill} title={filled ? t.unfill : t.fill} onClick={fill}>
         {filled ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
       </IconButton>
@@ -1695,6 +1746,7 @@ function Desktop({
   return (
     <div className={`${program === null ? 'sess' : 'sess prog'}${gone ? ' is-lost' : ''}`}>
       {!pane && <h1 className="unseen asis">{program ?? name}</h1>}
+      {graphics && pinned && !picture && !lost && <Figures graphics={graphics} canvas={canvas} compact />}
       {gone && lost !== null && (
         <div className="lostcard" role="alert">
           <h2>{t.lost.title}</h2>

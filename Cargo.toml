@@ -50,6 +50,7 @@ getrandom = { version = "0.4", default-features = false } # takes random bytes f
 saphyr-parser = { version = "0.3", default-features = false } # reads the files of machines and rules, which are YAML, and knows the line each thing is written in
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] } # carries a session between a browser and the gateway: the WebSocket
 png = { version = "0.18", default-features = false } # packs what a machine draws into pictures a browser reads by itself
+image = { version = "0.25", default-features = false, features = ["jpeg"] } # compresses detailed regions of a moving desktop as JPEG pictures
 futures-util = { version = "0.3", default-features = false, features = ["sink"] } # lets the gateway take and send a session's messages one by one
 tokio-postgres = { version = "0.7", default-features = false, features = ["runtime"] } # speaks to the database: the client that most programs in this language use
 tokio-postgres-rustls = { version = "0.14", default-features = false, features = ["ring"] } # lets rustls secure the connection to the database

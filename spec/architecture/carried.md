@@ -45,6 +45,7 @@ says which.
 | Show a sharp picture on a high-density screen | `session-view` `gateway` `rdp` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [8](../plan/README.md#8-a-shell) (SSH) | `sharp-on-dense-screen` |
 | Show a screen at rest exactly, pixel for pixel | `session-view` `gateway` `picture` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `exact-at-rest` |
 | Give up detail while the picture moves or the line is slow, and restore it after | `session-view` `gateway` `picture` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `adapt-to-line` |
+| Choose between a sharper and a faster picture by hand | `session-view` `gateway` `picture` | [6](../plan/README.md#6-a-desktop-over-rdp) | `choose-sharper-or-faster` |
 | Show the desktop as it looks at the machine: its background, smooth fonts, its effects | `gateway` `rdp` | [6](../plan/README.md#6-a-desktop-over-rdp) | `desktop-as-at-machine` |
 | Draw the pointer on one's own device, so that it moves without delay | `session-view` `gateway` `picture` | [6](../plan/README.md#6-a-desktop-over-rdp) (RDP), [11](../plan/README.md#11-a-desktop-over-vnc) (VNC) | `pointer-without-delay` |
 

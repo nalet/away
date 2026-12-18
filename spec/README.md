@@ -37,8 +37,8 @@ every product shares. The specification doesn't repeat them.
 | Goals | 10 | 5 what people want, 4 what that takes, 1 what being open adds |
 | Qualities | 41 | 35 with a target, 41 with a proposal |
 | Expectations | 108 | 20 there, 27 partly, 23 first release, 5 first release in part, 25 later, 8 not planned |
-| Capabilities | 230 | in 21 areas: 47 built, 31 partly built, 69 first release, 69 later, 14 not planned |
-| Figures | 92 | in 16 chapters; they show 71 of the 81 capabilities the first release holds for a person or an administrator |
+| Capabilities | 230 | in 21 areas: 48 built, 32 partly built, 68 first release, 68 later, 14 not planned |
+| Figures | 92 | in 16 chapters; they show 71 of the 82 capabilities the first release holds for a person or an administrator |
 | Components | 37 | in 6 layers: 12 there, 24 first release, 1 later |
 | Connections | 62 | of 16 kinds |
 | Decision records | 20 | 3 proposed, 17 accepted |

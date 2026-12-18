@@ -1068,6 +1068,7 @@ test.describe('a session', () => {
     expect(await bar.getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))).toEqual([
       'keys',
       'clipboard',
+      'picture',
       'fill the screen',
       'end',
       'close the bar',
@@ -2486,7 +2487,7 @@ test("the session's messages are written and read as the examples say that the g
         readPointer(bytes(example.bytes!).buffer)),
   );
   expect(said.slice(0, 5)).toEqual([{ step: 'reaching' }, { step: 'first-picture' }, { asks: { again: false } }, { asks: { again: true } }, { desktop: { width: 1280, height: 800 } }]);
-  expect(said[5]).toEqual({ left: 64, top: 128, width: 200, height: 120, png: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) });
+  expect(said[5]).toEqual({ left: 64, top: 128, width: 200, height: 120, codec: 'PNG', data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) });
   expect(said.slice(6, 9)).toEqual([{ drawn: 7 }, { failed: { step: 'reaching', why: 'no-answer', details: 'no answer within 10 seconds' } }, { ended: 'left' }]);
   expect(said.slice(9)).toEqual([
     { windows: [{ id: 65537, title: 'Ledger', shown: 'as-it-is', listed: true, seen: [[20, 10, 180, 110]] }], in_front: 65537 },

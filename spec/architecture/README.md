@@ -209,7 +209,7 @@ decided, why, what follows from it, and what it rules out.
 |---|---|---|---|---|
 | 20 | 3 | 17 |  |  |
 
-The first release holds 147 capabilities, and a component of Away's own carries each: 29 are carried by one component, the others by up to 6.
+The first release holds 148 capabilities, and a component of Away's own carries each: 29 are carried by one component, the others by up to 6.
 <!-- end: state -->
 
 ## What follows for the first release

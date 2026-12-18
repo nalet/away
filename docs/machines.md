@@ -656,3 +656,22 @@ falling back to a password. This mode does not apply to farms or RemoteApps.
 Shared desktops and RemoteApps use `signs-in: themselves` and their existing
 resource access rules. Certificate SSO uses the person's normal Windows identity;
 it does not change their privileges or mean Windows Restricted Admin mode.
+
+## Desktop picture and responsiveness
+
+On an RDP desktop, open the session bar and choose **picture**. Switch on
+**performance mode** to request a desktop that fits within 1920 × 1080
+in landscape or 1080 × 1920 in portrait. Windows can rearrange open
+windows when the size changes. Switch it off to return to the usual size.
+Away remembers the choice for that machine in the current browser.
+
+**Keep figures on screen** shows the resolution, the format covering the
+largest area in the latest update, updates drawn per second (FPS), round-trip
+time to the gateway and incoming data rate. A still desktop can show zero
+FPS. The round trip includes time queued at the gateway. It does not include
+the time Windows takes to respond to a key press.
+
+Even at full size, Away can compress detailed changes more heavily during
+motion or on a slow connection. Text and still images return to exact detail
+when the screen settles. Programs, VNC and physical consoles retain their
+existing picture formats.

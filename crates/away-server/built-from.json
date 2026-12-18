@@ -11,7 +11,9 @@
 {"name": "base64ct", "version": "1.8.3", "licence": "Apache-2.0 OR MIT"},
 {"name": "bitflags", "version": "2.13.2", "licence": "MIT OR Apache-2.0"},
 {"name": "block-buffer", "version": "0.12.1", "licence": "MIT OR Apache-2.0"},
+{"name": "bytemuck", "version": "1.25.2", "licence": "Zlib OR Apache-2.0 OR MIT"},
 {"name": "byteorder", "version": "1.5.0", "licence": "Unlicense OR MIT"},
+{"name": "byteorder-lite", "version": "0.1.0", "licence": "Unlicense OR MIT"},
 {"name": "bytes", "version": "1.12.1", "licence": "MIT"},
 {"name": "cfg-if", "version": "1.0.5", "licence": "MIT OR Apache-2.0"},
 {"name": "chacha20", "version": "0.10.2", "licence": "MIT OR Apache-2.0"},
@@ -52,6 +54,7 @@
 {"name": "hybrid-array", "version": "0.4.15", "licence": "MIT OR Apache-2.0"},
 {"name": "hyper", "version": "1.12.0", "licence": "MIT"},
 {"name": "hyper-util", "version": "0.1.21", "licence": "MIT"},
+{"name": "image", "version": "0.25.10", "licence": "MIT OR Apache-2.0"},
 {"name": "inout", "version": "0.2.6", "licence": "MIT OR Apache-2.0"},
 {"name": "itoa", "version": "1.0.19", "licence": "MIT OR Apache-2.0"},
 {"name": "libc", "version": "0.2.191", "licence": "MIT OR Apache-2.0"},
@@ -64,6 +67,7 @@
 {"name": "miniz_oxide", "version": "0.8.9", "licence": "MIT OR Zlib OR Apache-2.0"},
 {"name": "miniz_oxide", "version": "0.9.1", "licence": "MIT OR Zlib OR Apache-2.0"},
 {"name": "mio", "version": "1.2.5", "licence": "MIT"},
+{"name": "moxcms", "version": "0.8.2", "licence": "BSD-3-Clause OR Apache-2.0"},
 {"name": "musl", "version": "", "licence": "MIT"},
 {"name": "num-bigint", "version": "0.5.1", "licence": "MIT OR Apache-2.0"},
 {"name": "num-integer", "version": "0.1.47", "licence": "MIT OR Apache-2.0"},
@@ -81,6 +85,7 @@
 {"name": "png", "version": "0.18.1", "licence": "MIT OR Apache-2.0"},
 {"name": "postgres-protocol", "version": "0.6.12", "licence": "MIT OR Apache-2.0"},
 {"name": "postgres-types", "version": "0.2.14", "licence": "MIT OR Apache-2.0"},
+{"name": "pxfm", "version": "0.2.2", "licence": "BSD-3-Clause OR Apache-2.0"},
 {"name": "rand", "version": "0.10.3", "licence": "MIT OR Apache-2.0"},
 {"name": "rand_core", "version": "0.10.1", "licence": "MIT OR Apache-2.0"},
 {"name": "rc4", "version": "0.2.0", "licence": "MIT OR Apache-2.0"},
@@ -132,5 +137,7 @@
 {"name": "whoami", "version": "2.1.3", "licence": "Apache-2.0 OR BSL-1.0 OR MIT"},
 {"name": "x509-cert", "version": "0.2.5", "licence": "Apache-2.0 OR MIT"},
 {"name": "zeroize", "version": "1.9.1", "licence": "Apache-2.0 OR MIT"},
-{"name": "zlib-rs", "version": "0.6.8", "licence": "Zlib"}
+{"name": "zlib-rs", "version": "0.6.8", "licence": "Zlib"},
+{"name": "zune-core", "version": "0.5.5", "licence": "MIT OR Apache-2.0 OR Zlib"},
+{"name": "zune-jpeg", "version": "0.5.17", "licence": "MIT OR Apache-2.0 OR Zlib"}
 ]

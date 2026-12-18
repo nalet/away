@@ -121,15 +121,15 @@ has the steps.
 <!-- generated: overview -->
 | Part | Areas | Capabilities | built | partly built | first release | later | not planned |
 |---|---|---|---|---|---|---|---|
-| [in a session](./session.md) | 8 | 74 | 4 | 21 | 24 | 20 | 5 |
+| [in a session](./session.md) | 8 | 74 | 5 | 22 | 23 | 19 | 5 |
 | [around the sessions](./app.md) | 6 | 63 | 16 | 4 | 22 | 17 | 4 |
 | [administration](./admin.md) | 4 | 60 | 12 | 5 | 15 | 25 | 3 |
 | [the platform](./platform.md) | 3 | 33 | 15 | 1 | 8 | 7 | 2 |
-| all | 21 | 230 | 47 | 31 | 69 | 69 | 14 |
+| all | 21 | 230 | 48 | 32 | 68 | 68 | 14 |
 
 | For | built | partly built | first release | later | not planned | does not apply |
 |---|---|---|---|---|---|---|
-| a session over RDP | 9 | 9 | 24 | 22 | 5 | 161 |
+| a session over RDP | 12 | 9 | 22 | 21 | 5 | 161 |
 | a session over VNC | 10 | 7 | 12 | 11 | 15 | 175 |
 | a session over SSH | 0 | 0 | 29 | 12 | 2 | 187 |
 | a session over KVM | 0 | 0 | 24 | 0 | 0 | 206 |

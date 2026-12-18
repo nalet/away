@@ -9,6 +9,8 @@ export type Said =
   | { step: Step }
   | { asks: { again: boolean; instead?: boolean; only?: 'password' } }
   | { desktop: { width: number; height: number; keys?: 'written' } }
+  | { graphics: true }
+  | { probe: number }
   | { drawn: number }
   | { failed: { step: Step; why: string; details: string } }
   | { ended: string }
@@ -48,13 +50,14 @@ export interface WindowOf {
   seen: [number, number, number, number][];
 }
 
-// A rectangle of the picture: where it goes, and its pixels as a PNG picture.
+// Each rectangle carries an independent image, even when encoded as H.264.
 export interface Rectangle {
   left: number;
   top: number;
   width: number;
   height: number;
-  png: Uint8Array<ArrayBuffer>;
+  codec: 'PNG' | 'JPEG' | 'H.264';
+  data: Uint8Array<ArrayBuffer>;
 }
 
 export function readSaid(text: string): Said | null {
@@ -68,9 +71,10 @@ export function readSaid(text: string): Said | null {
 
 export function readRectangle(bytes: ArrayBuffer): Rectangle | null {
   const view = new DataView(bytes);
-  // a rectangle, with its pixels as a PNG picture
-  if (bytes.byteLength < 10 || view.getUint8(0) !== 1 || view.getUint8(9) !== 1) return null;
-  return { left: view.getUint16(1), top: view.getUint16(3), width: view.getUint16(5), height: view.getUint16(7), png: new Uint8Array(bytes, 10) };
+  if (bytes.byteLength <= 10 || view.getUint8(0) !== 1) return null;
+  const codec = (['PNG', 'JPEG', 'H.264'] as const)[view.getUint8(9) - 1];
+  if (!codec) return null;
+  return { left: view.getUint16(1), top: view.getUint16(3), width: view.getUint16(5), height: view.getUint16(7), codec, data: new Uint8Array(bytes, 10) };
 }
 
 // The icon of a window of a program: the window, and the icon as a PNG picture.
